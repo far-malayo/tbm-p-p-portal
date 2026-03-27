@@ -1,0 +1,493 @@
+
+/* LAYOUT */
+.mgr-container {
+  max-width: 1000px;
+  width: 100%;
+  margin: 30px auto;
+  padding: 40px;
+  background-color: #f8f8f8;
+  border: 5px solid #B2892E;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  animation: mgr-fadeSlideIn 0.4s ease;
+}
+
+/* Ensure the card is the reference point for the ID tag */
+.mgr-card {
+  position: relative;
+  padding-top: 20px; /* Added space so the ID doesn't overlap the title */
+}
+
+.mgr-id-tag {
+  position: absolute;
+  top:20px;
+  background-color: #f8f9fa;
+  color: #555;
+  font-weight: bold;
+  font-size: 0.9rem;
+  padding: 5px 12px;
+  border: 1px border-solid #ececec;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.mgr-request-tag {
+  position: absolute;
+  top:-15px;
+  right: 1px;
+  background-color: #f8f9fa;
+  color: #555;
+  font-weight: bold;
+  font-size: 0.9rem;
+  padding: 5px 12px;
+  border: 1px border-solid #ececec;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);
+}
+
+/* TITLES */
+.mgr-title {
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-weight: bold;
+  color: #B2892E;
+  font-size: 30px;
+  margin-bottom: 30px;
+}
+
+.mgr-associate-info h3, .mgr-access-requests h3, .mgr-decision-section h3 {
+  font-family: 'Cinzel', serif;
+  font-weight: bold;
+  color: #B2892E;
+  font-size: 18px;
+  margin-bottom: 10px;
+  border-bottom: 2px solid #B2892E;
+  display: inline-block;
+  padding-bottom: 4px;
+}
+
+/* READ-ONLY INPUTS AND TEXTAREAS */
+input[readonly],
+textarea[readonly] {
+  background-color: #eaeaea;
+  border: 1px solid #ccc;
+  padding: 8px;
+  border-radius: 5px;
+  font-size: 14px;
+  width: 70%;
+  color: #555;      
+  cursor: default;
+}
+
+.mgr-access-requests textarea[readOnly]{
+  resize: vertical; 
+  min-height: 100%;
+  max-height: 100px;  
+}
+
+input,
+select,
+textarea {
+  padding: 8px;
+  border-radius: 5px;
+  font-size: 14px;
+  width: 70%;
+}
+
+textarea {
+  resize: none;
+}
+
+.mgr-decision-row textarea:focus {
+  outline: none;
+  border-color: #B2892E;
+  box-shadow: 0 0 0 2px rgba(178, 137, 46, 0.15);
+}
+
+/* GRID LAYOUT FOR ASSOCIATE INFO */
+.mgr-info-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+}
+
+.mgr-info-grid label {
+  font-weight: 600;
+  text-align: right;
+  color: #444;
+  font-size: 14px;
+}
+
+.mgr-info-grid input {
+  width: 50%;
+}
+
+.mgr-associate-info {
+  border-bottom: 2px solid #b2882e96;
+  margin-bottom: 20px;
+}
+
+/* APPLICATION REQUEST GRID */
+.mgr-request-entry {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed #e0d5c5;
+  gap: 10px;
+  margin-top: 20px;
+  margin-bottom: 30px;
+}
+
+.mgr-request-entry:last-of-type {
+  border-bottom: none;
+}
+
+.mgr-app-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr 2fr 3fr;
+  gap: 12px;
+}
+
+.mgr-app-row label {
+  font-weight: 600;
+  text-align: right;
+  color: #444;
+  font-size: 14px;
+}
+
+.mgr-remarks-row {
+  display: grid;
+  grid-template-columns: .7fr 5fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.mgr-remarks-row label {
+  font-weight: 600;
+  text-align: right;
+  color: #444;
+  font-size: 14px;
+}
+
+.mgr-remarks-row textarea {
+  grid-column: 2 / -1;
+}
+
+/* OTHER REQUESTS */
+.mgr-other-req h4 {
+  margin-top: 10px;
+  margin-bottom: 10px;
+  color: #B2892E;
+  font-family: 'Cinzel', serif;
+  font-weight: bold;
+}
+
+.mgr-other-row {
+  display: grid;
+  grid-template-columns: 1fr 3fr 1fr 4fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.mgr-other-req label {
+  font-weight: 600;
+  text-align: right;
+  color: #444;
+  font-size: 14px;
+}
+
+/* MANAGER DECISION */
+.mgr-decision-section {
+  margin-top: 25px;
+}
+
+.mgr-decision-row {
+  display: grid;
+  grid-template-columns: 1fr 3fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.mgr-decision-section label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 6px;
+  color: #444;
+  text-align: right;
+}
+
+.mgr-decision-section textarea {
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid #ccc;
+  padding: 8px;
+  border-radius: 5px;
+  font-size: 14px;
+}
+
+/* ACTION BUTTONS */
+.mgr-action-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 20px;
+}
+
+.mgr-approve-btn,
+.mgr-decline-btn {
+  padding: 12px 30px;
+  border: none;
+  border-radius: 5px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.mgr-approve-btn {
+  background-color: #2fa043;
+  color: white;
+}
+
+.mgr-approve-btn:hover {
+  background-color: #238034;
+}
+
+.mgr-decline-btn {
+  background-color: #d62828;
+  color: white;
+}
+
+.mgr-decline-btn:hover {
+  background-color: #a22222;
+}
+
+/* CONFIRM MODAL */
+.confirm-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 999;
+}
+
+.confirm-modal {
+  background: #f8f8f8;
+  padding: 20px 30px;
+  border-radius: 10px;
+  width: 500px;
+  max-width: 90%;
+  text-align: center;
+  border: 5px solid #B2892E;
+}
+
+.confirm-modal h3{
+  font-family: 'Cinzel', serif;
+  margin-bottom: 20px;
+}
+
+.confirm-modal p{
+  padding: 20px;
+}
+
+.confirm-actions {
+  margin-top: 15px;
+  display: flex;
+  justify-content: space-between;
+}
+
+button.confirm-yes {
+  background: #B2892E;
+  color: white;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 5px;
+}
+
+button.confirm-yes:hover{
+  background: #967327;
+}
+
+button.confirm-no {
+  background: transparent;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 5px;
+  color: #555;
+}
+
+button.confirm-no:hover {
+  background-color:#ccc;
+  color: #f8f8f8;
+}
+
+/* Full-page vertical container */
+.decision-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background-color: #f5f5f5;
+}
+
+.decision-container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 20px;
+}
+
+/* Card styling */
+.decision-card {
+  background-color: #f8f8f8;
+  padding: 40px 30px;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  height: 500px;
+  width: 100%;
+  max-width: 500px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  border: 5px solid #B2892E;
+  align-items: center;
+  justify-content: center;
+  animation: fadeSlideIn 0.5s ease forwards;
+}
+
+.decision-status-title{
+  padding:20px;
+}
+
+.decision-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #B2892E;
+}
+
+.decision-status{ 
+  padding-top:40px;
+  font-size: 2rem;
+  padding-bottom:10px;
+}
+
+/* Status colors */
+.decision-card.approved .decision-status strong {
+  color: #28a745;
+}
+
+.decision-card.declined .decision-status strong {
+  color: #dc3545;
+}
+
+.decision-card.completed .decision-status strong {
+  color: rgb(63, 127, 201);
+}
+
+/* Comment styling */
+.decision-comment {
+  font-size: 1rem;
+  color: #555;
+  line-height: 1.5;
+}
+
+.decision-date {
+  position: absolute;
+  bottom:15px;
+  font-size: .8rem;
+  color: #555;
+  line-height: 1.5;
+} 
+
+/* FOOTER */
+.mgr-footer {
+  text-align: center;
+  padding: 12px;
+  background-color: #f8f8f8;
+  color: #888;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  border-top: 1px solid #e0d5c5;
+}
+
+/* RESPONSIVE BREAKPOINTS */
+@media (max-width: 1024px) {
+  .mgr-container {
+    padding: 30px;
+    margin: 0;
+  }
+  .mgr-title {
+    font-size: 26px;
+  }
+  .mgr-info-grid {
+    grid-template-columns: 1fr 1.5fr;
+  }
+  .mgr-app-row {
+    grid-template-columns: 1fr 2fr 2fr 2fr;
+  }
+  .mgr-other-row {
+    grid-template-columns: 1fr 2fr 1fr 3fr;
+  }
+
+  .mgr-container {
+    border-radius: 0;
+    border: 2px solid #B2892E;
+  }
+
+  .confirm-actions{
+    display: flex;
+    flex-direction: column;
+  }
+
+  
+}
+
+@media (max-width: 768px) {
+  .mgr-container {
+    padding: 30px;
+    margin: 0;
+  }
+  .mgr-title {
+    font-size: 22px;
+  }
+  .mgr-info-grid, .mgr-app-row, .mgr-other-row {
+    grid-template-columns: 1fr;
+  }
+  input, select, textarea {
+    width: 100%;
+  }
+  .mgr-info-grid label, .mgr-app-row label, .mgr-other-req label{
+    text-align: left;
+  }
+  .mgr-action-buttons {
+    flex-direction: column;
+    gap: 15px;
+  }
+  
+}
+
+@media (max-width: 480px) {
+  .mgr-title {
+    font-size: 20px;
+  }
+  h3 {
+    font-size: 16px;
+  }
+  .mgr-decision-section textarea {
+    min-height: 40px;
+  }
+  .decision-card {
+    padding: 20px 15px;
+    gap: 20px;
+  }
+}

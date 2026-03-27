@@ -1,0 +1,105 @@
+const express = require("express");
+const router = express.Router();
+const pool = require("../db");
+const auth = require("../middleware/auth");
+
+// GET /api/managers/manager-emails — public (used by the Form page)
+router.get("/manager-emails", async (req, res) => {
+  const page      = parseInt(req.query.page)  || 1;
+  const limit     = parseInt(req.query.limit) || 10;
+  const search    = req.query.search          || "";
+  const sortField = req.query.sortField       || "department";
+  const sortOrder = req.query.sortOrder === "desc" ? "DESC" : "ASC";
+  const offset    = (page - 1) * limit;
+
+  const validFields = ["department", "managername", "email"];
+  const orderField  = validFields.includes(sortField) ? sortField : "department";
+
+  const searchParam = `%${search}%`;
+
+  try {
+    const countResult = await pool.query(
+      `SELECT COUNT(*) AS total
+       FROM manager_emails
+       WHERE department ILIKE $1
+          OR managername ILIKE $2
+          OR email ILIKE $3`,
+      [searchParam, searchParam, searchParam]
+    );
+
+    const total = parseInt(countResult.rows[0].total);
+
+    const dataResult = await pool.query(
+      `SELECT *
+       FROM manager_emails
+       WHERE department ILIKE $1
+          OR managername ILIKE $2
+          OR email ILIKE $3
+       ORDER BY ${orderField} ${sortOrder}
+       LIMIT $4 OFFSET $5`,
+      [searchParam, searchParam, searchParam, limit, offset]
+    );
+
+    res.json({ data: dataResult.rows, total });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// All routes below require auth (admin only)
+router.use(auth);
+
+// POST /api/managers/manager-emails
+router.post("/manager-emails", async (req, res) => {
+  const { department, managername, email } = req.body;
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO manager_emails (department, managername, email)
+       VALUES ($1, $2, $3)
+       RETURNING id`,
+      [department, managername, email]
+    );
+
+    res.json({ message: "Manager email added", id: result.rows[0].id });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/managers/manager-emails/:id
+router.put("/manager-emails/:id", async (req, res) => {
+  const { id } = req.params;
+  const { department, managername, email } = req.body;
+
+  try {
+    await pool.query(
+      `UPDATE manager_emails
+       SET department = $1, managername = $2, email = $3
+       WHERE id = $4`,
+      [department, managername, email, id]
+    );
+
+    res.json({ message: "Manager email updated" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/managers/manager-emails/:id
+router.delete("/manager-emails/:id", async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    await pool.query(`DELETE FROM manager_emails WHERE id = $1`, [id]);
+    res.json({ message: "Manager email deleted" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

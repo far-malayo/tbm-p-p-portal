@@ -1,0 +1,199 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital@1&family=Josefin+Sans:wght@400;600&display=swap');
+
+/* ── Page shell ── */
+.al-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #EEEEEE;
+}
+
+.al-container {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px 60px;
+}
+
+/* ── Card ── */
+.al-card {
+  background: #f8f8f8;
+  border: 2px solid #b8963e;
+  border-radius: 14px;
+  padding: 44px 48px 40px;
+  width: 100%;
+  max-width: 420px;
+  box-shadow: 0 4px 32px rgba(184,150,62,0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* ── Header text ── */
+.al-eyebrow {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: rgba(184,150,62,0.5);
+  margin: 0 0 10px;
+  text-transform: uppercase;
+}
+
+.al-title {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(0.95rem, 2.5vw, 1.15rem);
+  font-weight: 500;
+  letter-spacing: 4px;
+  color: #967327;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.al-subtitle {
+  font-family: 'Josefin Sans', serif;
+  font-size: 0.7rem;
+  letter-spacing: 3px;
+  color: rgba(184,150,62,0.45);
+  text-transform: uppercase;
+  margin: 0 0 18px;
+}
+
+.al-rule {
+  display: block;
+  width: 60px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(184,150,62,0.45), transparent);
+  margin-bottom: 28px;
+}
+
+/* ── Form ── */
+.al-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.al-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+}
+
+.al-field label {
+  font-size: 0.68rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(184,150,62,0.6);
+}
+
+.al-field input {
+  padding: 10px 13px;
+  border: 1px solid rgba(184,150,62,0.28);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 0.92rem;
+  color: #2f2f2f;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s;
+  box-sizing: border-box;
+  width: 100%;
+}
+.al-field input:focus {
+  border-color: #b8963e;
+  box-shadow: 0 0 0 3px rgba(184,150,62,0.1);
+}
+.al-field input:disabled { opacity: 0.6; cursor: not-allowed; }
+.al-field input::placeholder { color: rgba(47,47,47,0.3); }
+
+/* Password show/hide */
+.al-pw-wrap { position: relative; }
+.al-pw-wrap input { padding-right: 3rem; }
+.al-pw-toggle {
+  position: absolute;
+  right: 0.8rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.75rem;
+  color: #aaa;
+  padding: 0;
+  transition: color 0.15s;
+}
+.al-pw-toggle:hover { color: #b8963e; }
+
+/* Submit button */
+.al-submit {
+  margin-top: 6px;
+  background: #b8963e;
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 11px;
+  font-family: 'Josefin Sans', serif;
+  font-size: 0.82rem;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.18s, transform 0.12s;
+}
+.al-submit:hover { background: #967327; }
+.al-submit:active { transform: scale(0.98); }
+.al-submit:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+/* ── Divider ── */
+.al-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 24px 0 16px;
+}
+.al-divider span {
+  flex: 1;
+  height: 1px;
+  background: rgba(184,150,62,0.15);
+}
+.al-divider p {
+  font-size: 0.7rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(184,150,62,0.4);
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* ── Go to Form link ── */
+.al-form-link {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid rgba(184,150,62,0.35);
+  border-radius: 7px;
+  background: transparent;
+  color: #b8963e;
+  font-family: 'Josefin Sans', serif;
+  font-size: 0.78rem;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  text-decoration: none;
+  text-align: center;
+  transition: background 0.18s, border-color 0.18s;
+}
+.al-form-link:hover {
+  background: rgba(184,150,62,0.07);
+  border-color: #b8963e;
+}
+
+/* ── Responsive ── */
+@media (max-width: 480px) {
+  .al-card { padding: 32px 24px 28px; }
+  .al-title { letter-spacing: 2.5px; }
+}

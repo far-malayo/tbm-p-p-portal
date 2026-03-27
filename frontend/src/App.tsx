@@ -1,0 +1,29 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import Login        from './pages/AdminLogin';
+import Form         from './pages/Form';
+import Repository   from './pages/Repository';
+import ManagerReview from './pages/ManagerReview';
+import MISReview    from './pages/AdminReview';
+import AdminCreation from './pages/AdminAccounts';
+import ManagerEmails from './pages/ManagerEmails';
+import ProtectedRoute from './routes/ProtectedRoute';
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        {/* Public routes */}
+        <Route path="/"                    element={<Login />} />
+        <Route path="/login"               element={<Login />} />
+        <Route path="/form"                element={<Form />} />
+        <Route path="/managerReview/:token" element={<ManagerReview />} />
+        <Route path="/mis/:token"          element={<MISReview />} />
+
+        {/* Protected admin routes */}
+        <Route path="/repository" element={<ProtectedRoute><Repository /></ProtectedRoute>} />
+        <Route path="/managers"   element={<ProtectedRoute><ManagerEmails /></ProtectedRoute>} />
+        <Route path="/accounts"   element={<ProtectedRoute><AdminCreation /></ProtectedRoute>} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
