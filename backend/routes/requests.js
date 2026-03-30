@@ -7,7 +7,7 @@ const jwt = require('jsonwebtoken');
 const auth = require('../middleware/auth');
 
 const transporter = nodemailer.createTransport({
-  host: "smtp.gmail.com",
+  host: "mail.thebellevue.com",
   port: 587,
   secure: false,
   auth: {
@@ -103,7 +103,7 @@ router.post('/request/:token/decision', async (req, res) => {
           );
 
           await transporter.sendMail({
-            from: `"Access Authorization" <${process.env.EMAIL_USER}>`,
+            from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
             to: admin.email,
             subject: `Access Request Approved — Action Required (Ref: ${requestID})`,
             html: `
