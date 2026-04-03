@@ -11,7 +11,7 @@ import { ToastContainer, toast } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 import axios from "axios";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+const API_BASE = import.meta.env.VITE_API_URL ?? "http://backend:5000";
 
 interface Application { application: string; permission: string; remarks: string; }
 interface Other       { type: string; remarks: string; }
