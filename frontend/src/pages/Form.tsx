@@ -54,7 +54,7 @@ const OTHER_TYPES = [
 const EMPTY_APPLICATION: Application = { application: "", permission: "", remarks: "" };
 const EMPTY_OTHER: OtherRequest = { type: "", remarks: "" };
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://backend:5000';
+const API_BASE = "";
 
 export default function Form() {
   const [page, setPage] = useState(1);

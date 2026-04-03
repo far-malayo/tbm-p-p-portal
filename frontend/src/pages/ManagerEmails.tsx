@@ -10,7 +10,7 @@ import vectorasc from '../assets/Vector ASE.svg';
 import vectordesc from '../assets/Vector DES.svg';
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://backend:5000';
+const API_BASE = "";
 
 interface ManagerEmail {
   id?: number;
