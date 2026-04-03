@@ -7,7 +7,7 @@ import "../design/AdminAccounts.css";
 import Header from "../components/AdminHeader";
 import Footer from "../components/Footer";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+const API_BASE = import.meta.env.VITE_API_URL ?? "http://backend:5000";
 
 /* ─── Types ────────────────────────────────────────────────── */
 interface AdminRecord {
