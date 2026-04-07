@@ -7,11 +7,7 @@ import "../design/AdminAccounts.css";
 import Header from "../components/AdminHeader";
 import Footer from "../components/Footer";
 
-<<<<<<< HEAD
-const API_BASE = '';
-=======
 const API_BASE = "";
->>>>>>> 5d2fed5c6c03dca735b0161f362e6254e6e742a8
 
 /* ─── Types ────────────────────────────────────────────────── */
 interface AdminRecord {

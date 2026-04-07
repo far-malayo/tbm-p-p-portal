@@ -9,11 +9,7 @@ import Footer from "../components/Footer";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 
-<<<<<<< HEAD
-const API_BASE = '';
-=======
 const API_BASE = "";
->>>>>>> 5d2fed5c6c03dca735b0161f362e6254e6e742a8
 
 interface Application {
   application: string;
