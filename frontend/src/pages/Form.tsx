@@ -55,7 +55,11 @@ const FALLBACK_OTHER_TYPES = [
 const EMPTY_APPLICATION: Application = { application: "", permission: "", remarks: "" };
 const EMPTY_OTHER: OtherRequest = { type: "", remarks: "" };
 
+<<<<<<< HEAD
 const API_BASE = '';
+=======
+const API_BASE = "";
+>>>>>>> 5d2fed5c6c03dca735b0161f362e6254e6e742a8
 
 export default function Form() {
   const [page, setPage] = useState(1);

@@ -10,7 +10,11 @@ import vectorasc from '../assets/Vector ASE.svg';
 import vectordesc from '../assets/Vector DES.svg';
 import axios from 'axios';
 
+<<<<<<< HEAD
 const API_BASE = '';
+=======
+const API_BASE = "";
+>>>>>>> 5d2fed5c6c03dca735b0161f362e6254e6e742a8
 
 interface ManagerEmail {
   id?: number;
