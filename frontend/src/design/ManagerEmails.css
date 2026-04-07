@@ -142,7 +142,6 @@
 
 /* ── Ellipsis / dropdown ── */
 .me-actions-cell { width: 36px; }
-.me-dropdown-wrapper { position: relative; display: inline-block; }
 .me-ellipsis {
   display: inline-flex;
   align-items: center;
@@ -158,9 +157,14 @@
 }
 .me-ellipsis:hover { background: rgba(184,150,62,0.1); color: #b8963e; }
 
+.me-dropdown-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 450;
+}
+
 .me-dropdown-menu {
-  position: absolute;
-  left: 0; top: calc(100% + 4px);
+  position: fixed;
   background: #fdfdf7;
   border: 1px solid rgba(184,150,62,0.22);
   border-radius: 8px;

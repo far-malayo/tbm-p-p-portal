@@ -6,6 +6,7 @@ import logo from '../assets/logo.png';
 import repositoryvector from '../assets/repository.svg';
 import emailvector from '../assets/email.svg';
 import lockvector from '../assets/lock.svg';
+import editvector from '../assets/edit.svg';
 import { logout } from '../api/auth';
 
 const NAV_ITEMS = [
@@ -29,6 +30,13 @@ const NAV_ITEMS = [
     icon: <img src={lockvector} alt="Admin Account" />,
     key: 'admin-account',
     path: '/accounts'
+  },
+  {
+    label: 'Form Dropdowns',
+    title: 'Form Dropdown Configuration',
+    icon: <img src={editvector} alt="Form Dropdowns" />,
+    key: 'dropdown-edit',
+    path: '/dropdowns'
   },
 ];
 
@@ -54,7 +62,8 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
     if (
       currentPath.startsWith('/repository') ||
       currentPath.startsWith('/managers') ||
-      currentPath.startsWith('/accounts')
+      currentPath.startsWith('/accounts') ||
+      currentPath.startsWith('/dropdowns')
     ) {
       localStorage.setItem('adminLastRoute', currentPath);
     }

@@ -6,6 +6,9 @@ import ManagerReview from './pages/ManagerReview';
 import MISReview    from './pages/AdminReview';
 import AdminCreation from './pages/AdminAccounts';
 import ManagerEmails from './pages/ManagerEmails';
+import DropdownEdit from './pages/DropdownEdit';
+import RequestTracker from './pages/RequestTracker';
+import RequestDetails from './pages/RequestDetails';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 export default function App() {
@@ -16,6 +19,8 @@ export default function App() {
         <Route path="/"                    element={<Login />} />
         <Route path="/login"               element={<Login />} />
         <Route path="/form"                element={<Form />} />
+        <Route path="/request-status/:token" element={<RequestTracker />} />
+        <Route path="/request-details/:token" element={<RequestDetails />} />
         <Route path="/managerReview/:token" element={<ManagerReview />} />
         <Route path="/mis/:token"          element={<MISReview />} />
 
@@ -23,6 +28,7 @@ export default function App() {
         <Route path="/repository" element={<ProtectedRoute><Repository /></ProtectedRoute>} />
         <Route path="/managers"   element={<ProtectedRoute><ManagerEmails /></ProtectedRoute>} />
         <Route path="/accounts"   element={<ProtectedRoute><AdminCreation /></ProtectedRoute>} />
+        <Route path="/dropdowns"  element={<ProtectedRoute><DropdownEdit /></ProtectedRoute>} />
       </Routes>
     </BrowserRouter>
   );

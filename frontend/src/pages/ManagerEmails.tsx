@@ -10,7 +10,7 @@ import vectorasc from '../assets/Vector ASE.svg';
 import vectordesc from '../assets/Vector DES.svg';
 import axios from 'axios';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
+const API_BASE = '';
 
 interface ManagerEmail {
   id?: number;
@@ -19,7 +19,7 @@ interface ManagerEmail {
   email: string;
 }
 
-const DEPARTMENTS = [
+const FALLBACK_DEPARTMENTS = [
   "Housekeeping", "Front Office", "Security", "Human Resources", "Reservations",
   "Executive Office", "Room Sales", "Event Sales", "Engineering", "F&B Service",
   "F&B Kitchen", "Qsina", "Phoenix Court", "IRD", "Poolside", "JSG", "Vuebar",
@@ -33,12 +33,15 @@ type SortOrder = 'asc' | 'desc';
 
 export default function ManagerEmails() {
   const [managers, setManagers]         = useState<ManagerEmail[]>([]);
+  const [departments, setDepartments]   = useState<string[]>(FALLBACK_DEPARTMENTS);
   const [search, setSearch]             = useState('');
   const [currentPage, setCurrentPage]   = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [sortField, setSortField]       = useState<SortField>('department');
   const [sortOrder, setSortOrder]       = useState<SortOrder>('asc');
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
+  const [dropdownManager, setDropdownManager] = useState<ManagerEmail | null>(null);
 
   const [showAddModal, setShowAddModal]       = useState(false);
   const [showEditModal, setShowEditModal]     = useState(false);
@@ -69,6 +72,39 @@ export default function ManagerEmails() {
 
   useEffect(() => { fetchManagers(); }, [currentPage, search, sortField, sortOrder]);
 
+  useEffect(() => {
+    axios
+      .get(`${API_BASE}/api/dropdowns`)
+      .then((res) => {
+        const values = Array.isArray(res.data?.department)
+          ? res.data.department.map((item: { value: string }) => item.value)
+          : [];
+        if (values.length) {
+          setDepartments(values);
+        }
+      })
+      .catch(() => {
+        // Keep fallback departments if dropdown API fails
+      });
+  }, []);
+
+  useEffect(() => {
+    if (openDropdown === null) return;
+
+    const closeDropdown = () => {
+      setOpenDropdown(null);
+      setDropdownManager(null);
+    };
+
+    window.addEventListener('scroll', closeDropdown, true);
+    window.addEventListener('resize', closeDropdown);
+
+    return () => {
+      window.removeEventListener('scroll', closeDropdown, true);
+      window.removeEventListener('resize', closeDropdown);
+    };
+  }, [openDropdown]);
+
   // ── Sort ──────────────────────────────────────────────────
   const handleSort = (field: SortField) => {
     if (sortField === field) setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
@@ -79,6 +115,34 @@ export default function ManagerEmails() {
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
     setCurrentPage(1);
+  };
+
+  const handleDropdownToggle = (e: React.MouseEvent<HTMLSpanElement>, mgr: ManagerEmail) => {
+    e.stopPropagation();
+
+    if (openDropdown === mgr.id) {
+      setOpenDropdown(null);
+      setDropdownManager(null);
+      return;
+    }
+
+    const triggerRect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 130;
+    const menuHeight = 96;
+    const edgePadding = 8;
+
+    const left = Math.min(
+      window.innerWidth - menuWidth - edgePadding,
+      Math.max(edgePadding, triggerRect.left)
+    );
+
+    const top = triggerRect.bottom + 6 + menuHeight > window.innerHeight - edgePadding
+      ? Math.max(edgePadding, triggerRect.top - menuHeight - 6)
+      : triggerRect.bottom + 6;
+
+    setDropdownPosition({ top, left });
+    setDropdownManager(mgr);
+    setOpenDropdown(mgr.id ?? null);
   };
 
   // ── Add ───────────────────────────────────────────────────
@@ -212,22 +276,10 @@ export default function ManagerEmails() {
                   managers.map(mgr => (
                     <tr key={mgr.id}>
                       <td className="me-actions-cell">
-                        <div className="me-dropdown-wrapper" onMouseLeave={() => setOpenDropdown(null)}>
-                          <span
-                            className="me-ellipsis"
-                            onClick={() => setOpenDropdown(openDropdown === mgr.id ? null : mgr.id ?? null)}
-                          >•••</span>
-                          {openDropdown === mgr.id && (
-                            <div className="me-dropdown-menu">
-                              <span className="me-dropdown-item" onClick={() => { setSelectedManager({ ...mgr }); setShowEditModal(true); setOpenDropdown(null); }}>
-                                Edit
-                              </span>
-                              <span className="me-dropdown-item delete" onClick={() => { setManagerToDelete(mgr); setShowDeleteModal(true); setOpenDropdown(null); }}>
-                                Delete
-                              </span>
-                            </div>
-                          )}
-                        </div>
+                        <span
+                          className="me-ellipsis"
+                          onClick={(e) => handleDropdownToggle(e, mgr)}
+                        >•••</span>
                       </td>
                       <td>{mgr.department}</td>
                       <td>{mgr.managername}</td>
@@ -260,6 +312,45 @@ export default function ManagerEmails() {
         </div>
       </main>
 
+      {openDropdown !== null && dropdownManager && (
+        <div
+          className="me-dropdown-layer"
+          onClick={() => {
+            setOpenDropdown(null);
+            setDropdownManager(null);
+          }}
+        >
+          <div
+            className="me-dropdown-menu"
+            style={{ top: dropdownPosition.top, left: dropdownPosition.left }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span
+              className="me-dropdown-item"
+              onClick={() => {
+                setSelectedManager({ ...dropdownManager });
+                setShowEditModal(true);
+                setOpenDropdown(null);
+                setDropdownManager(null);
+              }}
+            >
+              Edit
+            </span>
+            <span
+              className="me-dropdown-item delete"
+              onClick={() => {
+                setManagerToDelete(dropdownManager);
+                setShowDeleteModal(true);
+                setOpenDropdown(null);
+                setDropdownManager(null);
+              }}
+            >
+              Delete
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* ── Add Modal ── */}
       {showAddModal && (
         <div className="me-modal-overlay" onClick={() => setShowAddModal(false)}>
@@ -270,7 +361,7 @@ export default function ManagerEmails() {
             <select className="me-input" value={newManager.department}
               onChange={e => setNewManager({ ...newManager, department: e.target.value })}>
               <option value="">Select Department</option>
-              {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+              {departments.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
 
             <label className="me-label">Manager Name</label>
@@ -301,7 +392,7 @@ export default function ManagerEmails() {
             <select className="me-input" value={selectedManager.department}
               onChange={e => setSelectedManager({ ...selectedManager, department: e.target.value })}>
               <option value="">Select Department</option>
-              {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+              {departments.map(d => <option key={d} value={d}>{d}</option>)}
             </select>
 
             <label className="me-label">Manager Name</label>

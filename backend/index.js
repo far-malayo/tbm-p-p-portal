@@ -8,7 +8,9 @@ const submitRequestRoutes  = require('./routes/submitRequest');
 const requestRoutes  = require('./routes/requests');
 const managerRoutes  = require('./routes/managers');
 const adminRoutes = require('./routes/admins');
+const dropdownRoutes = require('./routes/dropdowns');
 const authMiddleware = require('./middleware/auth');
+const pool = require('./db');
 
 const app = express();
 
@@ -16,7 +18,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:3000',
+  origin: process.env.BASE_URL || 'http://localhost:3000',
   credentials: true
 }));
 
@@ -26,8 +28,27 @@ app.use('/api/submitRequests', submitRequestRoutes);
 app.use('/api/requests', requestRoutes);
 app.use('/api/managers', managerRoutes);
 app.use('/api/admins', adminRoutes);
-
-
+app.use('/api/dropdowns', dropdownRoutes);
 
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+async function ensureSchemaCompatibility() {
+  await pool.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+  await pool.query('ALTER TABLE requests ADD COLUMN IF NOT EXISTS requester_email TEXT;');
+  await pool.query('ALTER TABLE requests ADD COLUMN IF NOT EXISTS request_public_token TEXT;');
+  await pool.query("UPDATE requests SET request_public_token = encode(gen_random_bytes(32), 'hex') WHERE request_public_token IS NULL;");
+  await pool.query("ALTER TABLE requests ALTER COLUMN request_public_token SET DEFAULT encode(gen_random_bytes(32), 'hex');");
+  await pool.query('ALTER TABLE requests ALTER COLUMN request_public_token SET NOT NULL;');
+}
+
+async function bootstrap() {
+  try {
+    await ensureSchemaCompatibility();
+    app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+  } catch (err) {
+    console.error('Failed to start backend due to schema compatibility error:', err);
+    process.exit(1);
+  }
+}
+
+bootstrap();

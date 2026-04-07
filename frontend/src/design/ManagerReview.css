@@ -1,5 +1,10 @@
 
 /* LAYOUT */
+
+.mgr-main{
+  background-color: #EEEEEE;
+}
+
 .mgr-container {
   max-width: 1000px;
   width: 100%;
@@ -76,7 +81,7 @@ textarea[readonly] {
   padding: 8px;
   border-radius: 5px;
   font-size: 14px;
-  width: 70%;
+  width: 100%;
   color: #555;      
   cursor: default;
 }

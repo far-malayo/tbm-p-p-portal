@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import "../design/PublicRequest.css";
 import "../design/AdminReview.css";
 import "../design/Global.css";
 import Header from "../components/Header";
@@ -8,7 +9,7 @@ import Footer from "../components/Footer";
 import { useParams, useSearchParams } from "react-router-dom";
 import axios from "axios";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+const API_BASE = '';
 
 interface Application {
   application: string;
@@ -28,7 +29,9 @@ interface Admin {
 }
 
 interface MISRequest {
+  request_id?: string;
   associate_name: string;
+  requester_email?: string;
   department: string;
   position: string;
   date_hired: string;
@@ -109,18 +112,12 @@ export default function MISReview() {
       : d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   };
 
+  const statusLabel = (request?.status ?? "approved").toUpperCase();
+  const statusClass = (request?.status ?? "approved").toLowerCase();
+
   // ── Page states ───────────────────────────────────────────────────────────
 
-  if (pageState === "loading") {
-    return (
-      <div className="fullscreen-loader">
-        <div className="loader-animation">
-          <div></div><div></div><div></div><div></div>
-        </div>
-        <p>Loading request...</p>
-      </div>
-    );
-  }
+  if (pageState === "loading") return null;
 
   if (pageState === "error" || !request) {
     return (
@@ -138,40 +135,51 @@ export default function MISReview() {
 
   if (request.status === "completed") {
     return (
-      <div>
-        {/* Keep admin header if arriving from the repository */}
+      <div className="public-request-shell">
         <Header isAdminMode={fromAdmin} />
-        <div className="container">
-          <div className="mis-container">
-            <div className="mis-card">
-              <h2 className="mis-title">ACCESS AUTHORIZATION REQUEST CREATION</h2>
-
-              <section className="mis-associate-info">
-                <h3>Associate Information</h3>
-                <div className="mis-info-grid">
-                  <label>Associate Name</label>
-                  <input value={request.associate_name} readOnly />
-                  <label>Department</label>
-                  <input value={request.department} readOnly />
-                  <label>Request Date</label>
-                  <input value={formatDate(request.created_at)} readOnly />
-                </div>
-              </section>
-
-              <section className="mis-completion-section">
-                <h3>Request Completed</h3>
-                <div className="mis-approval-grid">
-                  <label>Completed By</label>
-                  <input type="text" value={request.mis_name ?? ""} readOnly />
-                  <label>Completion Date</label>
-                  <input type="text" value={formatDate(request.completed_at)} readOnly />
-                  <label>Remarks</label>
-                  <textarea rows={2} value={request.mis_remarks ?? ""} readOnly />
-                </div>
-              </section>
+        <main className="public-request-main">
+          <div className="public-request-card admin-review-card">
+            <div className="public-request-head">
+              <div>
+                <div className="public-request-kicker">MIS completed request</div>
+                <h1 className="public-request-title">Access Authorization Review</h1>
+              </div>
+              <div className={`public-status-pill ${statusClass}`}>{statusLabel}</div>
             </div>
+
+            <section className="admin-review-section">
+              <h3>Associate Information</h3>
+              <div className="admin-review-grid">
+                <strong>Request ID</strong>
+                <span>{request.request_id ?? ""}</span>
+                <strong>Request Date</strong>
+                <span>{formatDate(request.created_at)}</span>
+                <strong>Associate Name</strong>
+                <span>{request.associate_name}</span>
+                <strong>Department</strong>
+                <span>{request.department}</span>
+                <strong>Position</strong>
+                <span>{request.position}</span>
+                <strong>Date Hired</strong>
+                <span>{formatDate(request.date_hired)}</span>
+                <strong>Manager Name</strong>
+                <span>{request.manager}</span>
+                
+              </div>
+            </section>
+
+            <section className="admin-review-section">
+              <h3>Request Completed</h3>
+              <div className="admin-review-grid">
+                <strong>Completed By</strong>
+                <span>{request.mis_name ?? ""}</span>
+                <strong>Completion Date</strong>
+                <span>{formatDate(request.completed_at)}</span>
+                
+              </div>
+            </section>
           </div>
-        </div>
+        </main>
         <Footer />
       </div>
     );
@@ -180,7 +188,7 @@ export default function MISReview() {
   // ── Active request view ───────────────────────────────────────────────────
 
   return (
-    <div>
+    <div className="mis-main">
       <Header isAdminMode={!!loggedInAdmin} />
 
       <ToastContainer
@@ -198,10 +206,30 @@ export default function MISReview() {
           <section className="mis-associate-info">
             <h3>Associate Information</h3>
             <div className="mis-info-grid">
+              {loggedInAdmin ? (
+                <>
+                  <label>Request ID</label>
+                  <input type="text" value={request.request_id ?? ""} readOnly />
+                </>
+              ) : null}
               <label>Associate Name</label>
               <input value={request.associate_name} readOnly />
+              {loggedInAdmin ? (
+                <>
+                  <label>Requester Email</label>
+                  <input type="text" value={request.requester_email?.trim() || "Not provided"} readOnly />
+                </>
+              ) : null}
               <label>Department</label>
               <input type="text" value={request.department} readOnly />
+              {loggedInAdmin ? (
+                <>
+                  <label>Position</label>
+                  <input type="text" value={request.position} readOnly />
+                  <label>Date Hired</label>
+                  <input type="text" value={formatDate(request.date_hired)} readOnly />
+                </>
+              ) : null}
               <label>Request Date</label>
               <input type="text" value={formatDate(request.created_at)} readOnly />
             </div>
@@ -221,7 +249,7 @@ export default function MISReview() {
                 </div>
                 <div className="mis-remarks-row">
                   <label>Remarks</label>
-                  <textarea rows={1} value={app.remarks} readOnly />
+                  <textarea value={app.remarks} readOnly />
                 </div>
               </div>
             ))}
@@ -234,7 +262,7 @@ export default function MISReview() {
                       <label>Others</label>
                       <input type="text" value={item.type} readOnly />
                       <label>Remarks</label>
-                      <textarea rows={1} value={item.remarks} readOnly />
+                      <textarea value={item.remarks} readOnly />
                     </div>
                   </div>
                 ))}
@@ -246,6 +274,13 @@ export default function MISReview() {
           <section className="mis-approval-section">
             <h3>Manager Approval Information</h3>
             <div className="mis-approval-grid">
+              <label>Manager Name</label>
+              <input
+                className="mis-info-value"
+                value={request.manager}
+                readOnly
+              />
+
               <label>Decision</label>
               <span className="mis-approved-badge">APPROVED</span>
 
@@ -257,7 +292,7 @@ export default function MISReview() {
               />
 
               <label>Manager Remarks</label>
-              <input
+              <textarea
                 className="mis-info-value"
                 value={request.manager_comment ?? ""}
                 readOnly
@@ -274,23 +309,12 @@ export default function MISReview() {
             </div>
           ) : (
             <>
-              {/* Extra details visible after login */}
-              <section className="mis-associate-info">
-                <h3>Full Associate Details</h3>
-                <div className="mis-info-grid">
-                  <label>Position</label>
-                  <input type="text" value={request.position} readOnly />
-                  <label>Date Hired</label>
-                  <input type="text" value={formatDate(request.date_hired)} readOnly />
-                  <label>Manager Name</label>
-                  <input type="text" value={request.manager} readOnly />
-                </div>
-              </section>
+              <div className="mis-auth-banner">
+                <span className="mis-auth-label">Logged in as</span>
+                <strong>{loggedInAdmin.name}</strong>
+              </div>
 
               <div className="mis-btn-row">
-                <p className="mis-login-notice">
-                  Logged in as <strong>{loggedInAdmin.name}</strong>
-                </p>
                 <button className="mis-create-btn" onClick={() => setShowPopup(true)}>
                   Create Access
                 </button>
@@ -436,6 +460,9 @@ function AccountCreationPopup({
   const [creds, setCreds] = useState<{ username: string; password: string }[]>(
     applications.map(() => ({ username: "", password: "" }))
   );
+  const [showPasswords, setShowPasswords] = useState<boolean[]>(
+    applications.map(() => false)
+  );
   const [remarks, setRemarks] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -443,6 +470,10 @@ function AccountCreationPopup({
     const next = [...creds];
     next[index] = { ...next[index], [field]: value };
     setCreds(next);
+  };
+
+  const togglePasswordVisibility = (index: number) => {
+    setShowPasswords(prev => prev.map((visible, i) => (i === index ? !visible : visible)));
   };
 
   const handleComplete = async () => {
@@ -507,13 +538,22 @@ function AccountCreationPopup({
             </div>
             <div className="mis-modal-row">
               <label className="me-label">Password</label>
-              <input
-                type="password"
-                placeholder="password"
-                maxLength={50}
-                value={creds[i].password}
-                onChange={e => handleCredChange(i, "password", e.target.value)}
-              />
+              <div className="mis-pw-wrap">
+                <input
+                  type={showPasswords[i] ? "text" : "password"}
+                  placeholder="password"
+                  maxLength={50}
+                  value={creds[i].password}
+                  onChange={e => handleCredChange(i, "password", e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="mis-pw-toggle"
+                  onClick={() => togglePasswordVisibility(i)}
+                >
+                  {showPasswords[i] ? "Hide" : "Show"}
+                </button>
+              </div>
             </div>
           </div>
         ))}

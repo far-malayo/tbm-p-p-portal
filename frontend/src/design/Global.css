@@ -62,6 +62,18 @@ button {
   transition: background-color 0.25s ease, transform 0.1s ease;
 }
 
+.al-pw-wrap,
+.aa-pw-wrap {
+  width: 100%;
+}
+
+.al-pw-toggle,
+.aa-pw-toggle {
+  padding: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .fullscreen-loader {
   position: fixed;
   top: 0;
@@ -125,3 +137,4 @@ button {
   margin-bottom:10px;
   color:#e53935;
 }
+

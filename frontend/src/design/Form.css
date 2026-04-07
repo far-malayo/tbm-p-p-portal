@@ -135,6 +135,9 @@ form {
   width: 100%; 
 }
 
+.form-email{
+  text-align: right;
+}
 
 
 /* ACCESS REQUEST */
@@ -478,6 +481,10 @@ button.cancel-btn:hover {
   .otherreq-row {
     grid-template-columns: 1fr;
   }
+
+  .form-email{
+  text-align: left;
+}
 
   button {
     width: 100%;

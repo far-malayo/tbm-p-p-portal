@@ -3,12 +3,13 @@ import { ToastContainer, toast } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 import "../design/Global.css";
 import "../design/ManagerReview.css"
+import "../design/PublicRequest.css";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
+const API_BASE = '';
 
 interface Application {
   application: string;
@@ -42,19 +43,46 @@ export default function ManagerReview() {
   const [notFound, setNotFound] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [decisionType, setDecisionType] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [comment, setComment] = useState("");
 
   useEffect(() => {
-    if (!token) return;
+    const requestToken = token?.trim();
+    if (!requestToken) {
+      setNotFound(true);
+      setIsFetching(false);
+      return;
+    }
 
-    axios.get(`${API_BASE}/api/requests/request/${token}`)
-      .then(res => setRequest(res.data))
-      .catch(err => {
+    let isCurrent = true;
+    const controller = new AbortController();
+
+    setIsFetching(true);
+    setNotFound(false);
+    setRequest(null);
+
+    axios
+      .get(`${API_BASE}/api/requests/request/${requestToken}`, { signal: controller.signal })
+      .then((res) => {
+        if (!isCurrent) return;
+        setRequest(res.data);
+      })
+      .catch((err) => {
+        if (!isCurrent || err?.code === 'ERR_CANCELED' || axios.isCancel(err)) return;
         console.error("Failed to fetch request:", err);
         toast.error("Invalid or expired link");
         setNotFound(true);
+      })
+      .finally(() => {
+        if (!isCurrent) return;
+        setIsFetching(false);
       });
+
+    return () => {
+      isCurrent = false;
+      controller.abort();
+    };
   }, [token]);
 
   const formatDate = (val?: string) => {
@@ -72,7 +100,7 @@ export default function ManagerReview() {
     }
 
     setShowConfirm(false);
-    setLoading(true);
+    setIsSubmitting(true);
 
     try {
       await axios.post(`${API_BASE}/api/requests/request/${token}/decision`, {
@@ -93,7 +121,7 @@ export default function ManagerReview() {
       console.error("Failed to submit decision", error);
       toast.error("Failed to submit decision.");
     } finally {
-      setLoading(false);
+      setIsSubmitting(false);
     }
   };
 
@@ -104,7 +132,7 @@ export default function ManagerReview() {
   };
 
   // Error state
-  if (notFound || (!request && !loading)) {
+  if (notFound && !isFetching) {
     return (
       <div className="error-container">
         <div className="error-card">
@@ -117,15 +145,10 @@ export default function ManagerReview() {
   }
 
   // Loading state
+  if (isFetching || (!request && !notFound)) return null;
+
   if (!request) {
-    return (
-      <div className="fullscreen-loader">
-        <div className="loader-animation">
-          <div></div><div></div><div></div><div></div>
-        </div>
-        <p>Loading request...</p>
-      </div>
-    );
+    return null;
   }
 
   // Already reviewed
@@ -134,48 +157,49 @@ export default function ManagerReview() {
   request.status === 'declined' ||
   request.status === 'completed'
   ) {
+    const reviewedCallout =
+      request.status === 'approved'
+        ? 'This request has been approved and is waiting for MIS completion.'
+        : request.status === 'declined'
+          ? 'This request was declined by the manager.'
+          : 'This request has been completed by MIS.';
+
     return (
-      <div className="decision-page">
+      <div className="public-request-shell">
         <Header />
-        <div className="decision-container">
-          <div className={`decision-card ${request.status}`}>
-            <div className="mgr-id-tag">
-              REQ # {request.request_id}
+        <main className="public-request-main">
+          <div className="public-request-card">
+            <div className="public-request-head">
+              <div>
+                <div className="public-request-kicker">Manager review summary</div>
+                <h1 className="public-request-title">Request has been reviewed</h1>
+              </div>
+              <div className={`public-status-pill ${request.status.toLowerCase()}`}>{request.status}</div>
             </div>
 
-            <div className='decision-status-title'>
-              <p className="decision-status">
-                <strong>{request.status.toUpperCase()}</strong>
-              </p>
-              <h2 className="decision-title">Request has been reviewed</h2>
-            </div>
-            
-            <div>
-              <p>
-                Associate Name: {request.associate_name}
-              </p>
-              <p>
-                Department: {request.department}
-              </p>
-              <p className="decision-comment">
-                Remarks: <em>{request.manager_comment || "No remarks provided."}</em>
-              </p>
-              
-            </div>
+            <div className="public-status-card">
+              <div className="public-status-meta">
+                <span><strong>Reference:</strong> {request.request_id}</span>
+                <span><strong>Associate:</strong> {request.associate_name}</span>
+                <span><strong>Department:</strong> {request.department}</span>
+                <span><strong>Approval Date:</strong> {formatDate(request.approval_date)}</span>
+              </div>
 
-            <p className="decision-date"><em>Approval Date: {formatDate(request.approval_date)}</em></p>
-          
+              <div className="public-callout">{reviewedCallout}</div>
+
+              <p>
+                <strong>Manager remarks:</strong> <em>{request.manager_comment || "No remarks provided."}</em>
+              </p>
+            </div>
           </div>
-        </div>
-        <footer className="mgr-footer">
-          © 2026 The Bellevue Manila - Access Authorization Form
-        </footer>
+        </main>
+        <Footer />
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="mgr-main">
       <Header />
       <ToastContainer
         position="top-right"
@@ -183,15 +207,6 @@ export default function ManagerReview() {
         hideProgressBar={true}
         toastStyle={{ fontFamily: 'Josefin Sans, sans-serif' }}
       />
-
-      {loading && (
-        <div className="fullscreen-loader">
-          <div className="loader-animation">
-            <div></div><div></div><div></div><div></div>
-          </div>
-          <p>Processing request...</p>
-        </div>
-      )}
 
       <div className="mgr-container">
         <div className="mgr-card">
@@ -270,6 +285,7 @@ export default function ManagerReview() {
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder="Enter your remarks here..."
+                disabled={isSubmitting}
               />
             </div>
           </section>
@@ -278,12 +294,14 @@ export default function ManagerReview() {
             <button
               className="mgr-approve-btn"
               onClick={() => { setDecisionType(true); setShowConfirm(true); }}
+              disabled={isSubmitting}
             >
               APPROVE REQUEST
             </button>
             <button
               className="mgr-decline-btn"
               onClick={() => { setDecisionType(false); setShowConfirm(true); }}
+              disabled={isSubmitting}
             >
               DECLINE REQUEST
             </button>
@@ -301,10 +319,10 @@ export default function ManagerReview() {
                 : "You are about to DECLINE this request."}
             </p>
             <div className="confirm-actions">
-              <button className="confirm-yes" onClick={confirmDecision} disabled={loading}>
-                {loading ? "Processing..." : "Yes, Continue"}
+              <button className="confirm-yes" onClick={confirmDecision} disabled={isSubmitting}>
+                {isSubmitting ? "Processing..." : "Yes, Continue"}
               </button>
-              <button className="cancel-btn" onClick={() => setShowConfirm(false)} disabled={loading}>
+              <button className="cancel-btn" onClick={() => setShowConfirm(false)} disabled={isSubmitting}>
                 Cancel
               </button>
             </div>

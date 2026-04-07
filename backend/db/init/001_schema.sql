@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS requests (
 	position TEXT NOT NULL,
 	date_hired DATE,
 	manager TEXT NOT NULL,
+	requester_email TEXT,
+	request_public_token TEXT,
 	status TEXT NOT NULL DEFAULT 'pending'
 		CHECK (status IN ('pending', 'approved', 'declined', 'completed')),
 	manager_comment TEXT,
@@ -72,6 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_manager_emails_department ON manager_emails(depar
 CREATE INDEX IF NOT EXISTS idx_manager_emails_email ON manager_emails(email);
 
 CREATE INDEX IF NOT EXISTS idx_requests_request_id ON requests(request_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_public_token ON requests(request_public_token);
 CREATE INDEX IF NOT EXISTS idx_requests_created_at ON requests(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_requests_department ON requests(department);
 CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status);
@@ -99,3 +102,16 @@ CREATE TRIGGER trg_requests_set_updated_at
 BEFORE UPDATE ON requests
 FOR EACH ROW
 EXECUTE FUNCTION set_updated_at();
+
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS requester_email TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS request_public_token TEXT;
+
+UPDATE requests
+SET request_public_token = encode(gen_random_bytes(32), 'hex')
+WHERE request_public_token IS NULL;
+
+ALTER TABLE requests
+	ALTER COLUMN request_public_token SET DEFAULT encode(gen_random_bytes(32), 'hex');
+
+ALTER TABLE requests
+	ALTER COLUMN request_public_token SET NOT NULL;

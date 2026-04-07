@@ -11,7 +11,7 @@ import { ToastContainer, toast } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 import axios from "axios";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+const API_BASE = '';
 
 interface Application { application: string; permission: string; remarks: string; }
 interface Other       { type: string; remarks: string; }
@@ -62,6 +62,8 @@ export default function Repository() {
   const [dateOptions, setDateOptions]             = useState<string[]>([]);
 
   const [openDropdown, setOpenDropdown]         = useState<number | null>(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
+  const [dropdownRequest, setDropdownRequest]   = useState<Request | null>(null);
   const [showDeleteModal, setShowDeleteModal]   = useState(false);
   const [requestToDelete, setRequestToDelete]   = useState<Request | null>(null);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
@@ -120,6 +122,23 @@ export default function Repository() {
     [currentPage, search, sortField, sortOrder, filterAccess, filterDepartment, filterDate, filterArchived]);
 
   useEffect(() => { fetchFilterOptions(); }, []);
+
+  useEffect(() => {
+    if (openDropdown === null) return;
+
+    const closeDropdown = () => {
+      setOpenDropdown(null);
+      setDropdownRequest(null);
+    };
+
+    window.addEventListener("scroll", closeDropdown, true);
+    window.addEventListener("resize", closeDropdown);
+
+    return () => {
+      window.removeEventListener("scroll", closeDropdown, true);
+      window.removeEventListener("resize", closeDropdown);
+    };
+  }, [openDropdown]);
 
   // ── View detail ─────────────────────────────────────────────
   const handleView = async (req: Request) => {
@@ -204,6 +223,34 @@ export default function Repository() {
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
     setCurrentPage(1);
+  };
+
+  const handleDropdownToggle = (e: React.MouseEvent<HTMLSpanElement>, req: Request) => {
+    e.stopPropagation();
+
+    if (openDropdown === req.id) {
+      setOpenDropdown(null);
+      setDropdownRequest(null);
+      return;
+    }
+
+    const triggerRect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 140;
+    const menuHeight = 136;
+    const edgePadding = 8;
+
+    const left = Math.min(
+      window.innerWidth - menuWidth - edgePadding,
+      Math.max(edgePadding, triggerRect.left)
+    );
+
+    const top = triggerRect.bottom + 6 + menuHeight > window.innerHeight - edgePadding
+      ? Math.max(edgePadding, triggerRect.top - menuHeight - 6)
+      : triggerRect.bottom + 6;
+
+    setDropdownPosition({ top, left });
+    setDropdownRequest(req);
+    setOpenDropdown(req.id ?? null);
   };
 
   const handleFilterChange = (setter: React.Dispatch<React.SetStateAction<string>>) =>
@@ -356,25 +403,10 @@ export default function Repository() {
                   requests.map(req => (
                     <tr key={req.id}>
                       <td className="rp-actions-cell">
-                        <div className="rp-dropdown-wrapper" onMouseLeave={() => setOpenDropdown(null)}>
-                          <span
-                            className="rp-ellipsis"
-                            onClick={() => setOpenDropdown(openDropdown === req.id ? null : req.id ?? null)}
-                          >•••</span>
-                          {openDropdown === req.id && (
-                            <div className="rp-dropdown-menu">
-                              <span className="rp-dropdown-item" onClick={() => { handleView(req); setOpenDropdown(null); }}>
-                                View
-                              </span>
-                              <span className="rp-dropdown-item" onClick={() => { setRequestToArchive(req); setShowArchiveModal(true); setOpenDropdown(null); }}>
-                                {req.archived ? "Unarchive" : "Archive"}
-                              </span>
-                              <span className="rp-dropdown-item delete" onClick={() => { setRequestToDelete(req); setShowDeleteModal(true); setOpenDropdown(null); }}>
-                                Delete
-                              </span>
-                            </div>
-                          )}
-                        </div>
+                        <span
+                          className="rp-ellipsis"
+                          onClick={(e) => handleDropdownToggle(e, req)}
+                        >•••</span>
                       </td>
                       <td>{req.associate_name}</td>
                       <td>{req.department}</td>
@@ -423,6 +455,55 @@ export default function Repository() {
           </div>
         </div>
       </main>
+
+      {openDropdown !== null && dropdownRequest && (
+        <div
+          className="rp-dropdown-layer"
+          onClick={() => {
+            setOpenDropdown(null);
+            setDropdownRequest(null);
+          }}
+        >
+          <div
+            className="rp-dropdown-menu"
+            style={{ top: dropdownPosition.top, left: dropdownPosition.left }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span
+              className="rp-dropdown-item"
+              onClick={() => {
+                handleView(dropdownRequest);
+                setOpenDropdown(null);
+                setDropdownRequest(null);
+              }}
+            >
+              View
+            </span>
+            <span
+              className="rp-dropdown-item"
+              onClick={() => {
+                setRequestToArchive(dropdownRequest);
+                setShowArchiveModal(true);
+                setOpenDropdown(null);
+                setDropdownRequest(null);
+              }}
+            >
+              {dropdownRequest.archived ? "Unarchive" : "Archive"}
+            </span>
+            <span
+              className="rp-dropdown-item delete"
+              onClick={() => {
+                setRequestToDelete(dropdownRequest);
+                setShowDeleteModal(true);
+                setOpenDropdown(null);
+                setDropdownRequest(null);
+              }}
+            >
+              Delete
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* ── Details Modal ── */}
       {showModal && (

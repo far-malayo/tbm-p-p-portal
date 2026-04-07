@@ -236,11 +236,11 @@
 .rp-status-pill.approved  { background: rgba(40,167,69,0.1);    color: #1e7e34; border: 1px solid rgba(40,167,69,0.25); }
 .rp-status-pill.completed { background: rgba(0,123,255,0.1);    color: #0056b3; border: 1px solid rgba(0,123,255,0.2); }
 .rp-status-pill.rejected  { background: rgba(220,53,69,0.1);    color: #c0392b; border: 1px solid rgba(220,53,69,0.2); }
+.rp-status-pill.declined  { background: rgba(220,53,69,0.1);    color: #c0392b; border: 1px solid rgba(220,53,69,0.2); }
 .rp-status-pill.archived  { background: rgba(108,117,125,0.1);  color: #545b62; border: 1px solid rgba(108,117,125,0.2); }
 
 /* ── Ellipsis / dropdown ── */
 .rp-actions-cell { width: 36px; }
-.rp-dropdown-wrapper { position: relative; display: inline-block;}
 .rp-ellipsis {
   display: inline-flex;
   align-items: center;
@@ -256,9 +256,14 @@
 }
 .rp-ellipsis:hover { background: rgba(184,150,62,0.1); color: #b8963e; }
 
+.rp-dropdown-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 450;
+}
+
 .rp-dropdown-menu {
-  position: absolute;
-  left: 0; top: calc(100% + 1px);
+  position: fixed;
   background: #fdfdf7;
   border: 1px solid rgba(184,150,62,0.22);
   border-radius: 8px;

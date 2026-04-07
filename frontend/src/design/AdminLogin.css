@@ -112,7 +112,7 @@
 .al-field input::placeholder { color: rgba(47,47,47,0.3); }
 
 /* Password show/hide */
-.al-pw-wrap { position: relative; }
+.al-pw-wrap { position: relative; width: 100%; }
 .al-pw-wrap input { padding-right: 3rem; }
 .al-pw-toggle {
   position: absolute;
@@ -127,7 +127,10 @@
   padding: 0;
   transition: color 0.15s;
 }
-.al-pw-toggle:hover { color: #b8963e; }
+.al-pw-toggle:hover {
+  color: #cbb26e;
+  background: rgba(184,150,62,0.04);
+}
 
 /* Submit button */
 .al-submit {
@@ -196,4 +199,28 @@
 @media (max-width: 480px) {
   .al-card { padding: 32px 24px 28px; }
   .al-title { letter-spacing: 2.5px; }
+}
+
+@media (max-width: 640px) {
+  .al-pw-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .al-pw-wrap input {
+    padding-right: 13px;
+  }
+
+  .al-pw-toggle {
+    position: static;
+    transform: none;
+    align-self: flex-start;
+    margin-top: 0;
+    padding: 6px 10px;
+    border: 1px solid rgba(184,150,62,0.28);
+    border-radius: 6px;
+    background: rgba(184,150,62,0.06);
+  }
 }

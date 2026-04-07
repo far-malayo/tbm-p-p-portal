@@ -44,21 +44,12 @@ export default function Login() {
         toastStyle={{ fontFamily: 'Josefin Sans, sans-serif' }}
       />
 
-      {loading && (
-        <div className="fullscreen-loader">
-          <div className="loader-animation">
-            <div></div><div></div><div></div><div></div>
-          </div>
-          <p>Logging in...</p>
-        </div>
-      )}
-
       <div className="al-container">
         <div className="al-card">
 
           {/* Heading */}
           <p className="al-eyebrow">The Bellevue Manila</p>
-          <h2 className="al-title">Access Authorization Form</h2>
+          <h2 className="al-title">Access Authorization Form System</h2>
           <p className="al-subtitle">Admin Portal</p>
           <span className="al-rule" />
 
@@ -111,7 +102,7 @@ export default function Login() {
           </div>
 
           <Link to="/form" className="al-form-link">
-            Go to Access Request Form
+            Go to Access Authorization Form
           </Link>
 
         </div>

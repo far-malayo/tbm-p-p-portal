@@ -27,45 +27,54 @@ interface OtherRequest {
 
 interface AssociateForm {
   associateName: string;
+  requesterEmail: string;
   department: string;
   position: string;
   dateHired: string;
 }
 
-const DEPARTMENTS = [
+const FALLBACK_DEPARTMENTS = [
   "Housekeeping", "Front Office", "Security", "Human Resources", "Reservations",
   "Executive Office", "Room Sales", "Event Sales", "Engineering", "F&B Service",
   "F&B Kitchen", "Qsina", "Phoenix Court", "IRD", "Poolside", "JSG", "Vuebar",
   "Banquet", "Bellesoft", "Marcomm", "Finance", "RPJ Audit", "Purchasing", "MIS"
 ];
 
-const APPLICATIONS = [
+const FALLBACK_APPLICATIONS = [
   "OPERA", "DELPHI", "SUN SYSTEM", "VISION FOR SUN", "VISION FOR OPERA", "MATERIALS CONTROL", "MICROS POS"
 ];
 
-const PROPERTIES = [
+const FALLBACK_PROPERTIES = [
   "Bellevue Manila", "Bellevue Bohol", "B Hotel Alabang", "B Hotel QC"
 ];
 
-const OTHER_TYPES = [
+const FALLBACK_OTHER_TYPES = [
   "Email Address", "Internet Access in Workstation", "Laptop / Desktop", "Others"
 ];
 
 const EMPTY_APPLICATION: Application = { application: "", permission: "", remarks: "" };
 const EMPTY_OTHER: OtherRequest = { type: "", remarks: "" };
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
+const API_BASE = '';
 
 export default function Form() {
   const [page, setPage] = useState(1);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [showSuccess, setShowSuccess] = useState(false);
   const [managers, setManagers] = useState<Manager[]>([]);
   const [selectedManager, setSelectedManager] = useState<Manager | null>(null);
   const [applications, setApplications] = useState<Application[]>([{ ...EMPTY_APPLICATION }]);
   const [others, setOthers] = useState<OtherRequest[]>([{ ...EMPTY_OTHER }]);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
+  const [trackerLink, setTrackerLink] = useState('');
+  const [submittedRequestId, setSubmittedRequestId] = useState('');
+  const [departments, setDepartments] = useState<string[]>(FALLBACK_DEPARTMENTS);
+  const [applicationsList, setApplicationsList] = useState<string[]>(FALLBACK_APPLICATIONS);
+  const [properties, setProperties] = useState<string[]>(FALLBACK_PROPERTIES);
+  const [otherTypes, setOtherTypes] = useState<string[]>(FALLBACK_OTHER_TYPES);
   const [form, setForm] = useState<AssociateForm>({
     associateName: '',
+    requesterEmail: '',
     department: '',
     position: '',
     dateHired: '',
@@ -79,8 +88,37 @@ export default function Form() {
       .catch(() => toast.error('Failed to load managers. Please refresh the page.'));
   }, []);
 
+  useEffect(() => {
+    axios
+      .get(`${API_BASE}/api/dropdowns`)
+      .then((res) => {
+        const nextDepartments = Array.isArray(res.data?.department)
+          ? res.data.department.map((item: { value: string }) => item.value)
+          : [];
+        const nextApplications = Array.isArray(res.data?.application)
+          ? res.data.application.map((item: { value: string }) => item.value)
+          : [];
+        const nextProperties = Array.isArray(res.data?.property)
+          ? res.data.property.map((item: { value: string }) => item.value)
+          : [];
+        const nextOtherTypes = Array.isArray(res.data?.other)
+          ? res.data.other.map((item: { value: string }) => item.value)
+          : [];
+
+        if (nextDepartments.length) setDepartments(nextDepartments);
+        if (nextApplications.length) setApplicationsList(nextApplications);
+        if (nextProperties.length) setProperties(nextProperties);
+        if (nextOtherTypes.length) setOtherTypes(nextOtherTypes);
+      })
+      .catch(() => {
+        toast.warning('Using default form dropdown values');
+      });
+  }, []);
+
   const updateForm = (field: keyof AssociateForm, value: string) =>
     setForm(prev => ({ ...prev, [field]: value }));
+
+  const isValidEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
   const handleDepartmentChange = (value: string) => {
     updateForm('department', value);
@@ -119,6 +157,10 @@ export default function Form() {
     }
     if (form.associateName.trim().length < 3) {
       toast.warning("Associate name must be at least 3 characters");
+      return false;
+    }
+    if (form.requesterEmail.trim() && !isValidEmail(form.requesterEmail.trim())) {
+      toast.warning("Please enter a valid requester email or leave it blank");
       return false;
     }
     if (!form.department) {
@@ -174,10 +216,13 @@ export default function Form() {
     setLoading(true);
 
     try {
-      await axios.post(`${API_BASE}/api/submitRequests`, data, { withCredentials: true });
+      const res = await axios.post(`${API_BASE}/api/submitRequests`, data, { withCredentials: true });
+      setTrackerLink(res.data?.statusTrackerLink || '');
+      setSubmittedRequestId(res.data?.requestID || '');
       toast.success('Request submitted successfully!');
       resetForm();
       setPage(1);
+      setShowSuccess(true);
     } catch (err: any) {
       console.error("Error submitting request:", err);
       toast.error(err.response?.data?.message || 'Failed to submit request. Please try again.');
@@ -187,7 +232,7 @@ export default function Form() {
   };
 
   const resetForm = () => {
-    setForm({ associateName: '', department: '', position: '', dateHired: '' });
+    setForm({ associateName: '', requesterEmail: '', department: '', position: '', dateHired: '' });
     setSelectedManager(null);
     setApplications([{ ...EMPTY_APPLICATION }]);
     setOthers([{ ...EMPTY_OTHER }]);
@@ -203,14 +248,7 @@ export default function Form() {
             toastStyle={{ fontFamily: 'Josefin Sans, sans-serif' }}
           />
 
-      {loading && (
-        <div className="fullscreen-loader">
-          <div className="loader-animation">
-            <div></div><div></div><div></div><div></div>
-          </div>
-          <p>Submitting your request...</p>
-        </div>
-      )}
+      
 
       <div className="form-container">
 
@@ -230,7 +268,6 @@ export default function Form() {
 
         {page === 2 && (
           <div className="card form-page">
-            <h2>ACCESS AUTHORIZATION FORM</h2>
 
             <form
               onSubmit={(e) => {
@@ -251,13 +288,24 @@ export default function Form() {
                   onChange={(e) => updateForm('associateName', e.target.value)}
                 />
 
+                <div className='form-email'>
+                <label>Email <span style={{ color: '#666' }}><i>(optional)</i></span></label>
+                <p>Input email to receive status updates.</p>
+                </div>
+                <input
+                  type="email"
+                  maxLength={100}
+                  value={form.requesterEmail}
+                  onChange={(e) => updateForm('requesterEmail', e.target.value)}
+                />
+
                 <label>Department <span style={{ color: 'red' }}>*</span></label>
                 <select
                   value={form.department}
                   onChange={(e) => handleDepartmentChange(e.target.value)}
                 >
                   <option value="">Select Department</option>
-                  {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+                  {departments.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
 
                 <label>Position <span style={{ color: 'red' }}>*</span></label>
@@ -306,11 +354,11 @@ export default function Form() {
                           onChange={(e) => updateApplication(index, "application", e.target.value)}
                         >
                           <option value="">Select Application</option>
-                          {APPLICATIONS.map(a => <option key={a} value={a}>{a}</option>)}
+                          {applicationsList.map(a => <option key={a} value={a}>{a}</option>)}
                         </select>
 
                         <label>
-                          Property & Permission | Rights
+                          Property & Permission
                           {app.application && <span style={{ color: 'red' }}> *</span>}
                         </label>
                         <select
@@ -318,7 +366,7 @@ export default function Form() {
                           onChange={(e) => updateApplication(index, "permission", e.target.value)}
                         >
                           <option value="">Select Access</option>
-                          {PROPERTIES.map(p => <option key={p} value={p}>{p}</option>)}
+                          {properties.map(p => <option key={p} value={p}>{p}</option>)}
                         </select>
                       </div>
 
@@ -352,7 +400,7 @@ export default function Form() {
                           onChange={(e) => updateOther(index, "type", e.target.value)}
                         >
                           <option value="">Select Type</option>
-                          {OTHER_TYPES.map(o => <option key={o} value={o}>{o}</option>)}
+                          {otherTypes.map(o => <option key={o} value={o}>{o}</option>)}
                         </select>
 
                         <label>Remarks {item.type && <span style={{ color: 'red' }}> *</span>}</label>
@@ -406,6 +454,31 @@ export default function Form() {
             <div className='form-confirm-actions'>
               <button onClick={submitRequest}>I UNDERSTAND</button>
               <button className="cancel-btn" onClick={() => setShowConfirm(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSuccess && (
+        <div className="form-confirm-overlay">
+          <div className="form-confirm-modal">
+            <h3>REQUEST SUBMITTED</h3>
+            <p>
+              Your request has been saved with reference <strong>{submittedRequestId}</strong>.
+              If you entered an email address, a confirmation message has been sent there.
+            </p>
+            <p>
+              You can use the tracker below to check whether your request is pending, approved,
+              declined, or completed.
+            </p>
+            <div className='form-confirm-actions' style={{ gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button
+                onClick={() => trackerLink && window.open(trackerLink, '_blank', 'noopener,noreferrer')}
+                disabled={!trackerLink}
+              >
+                Open Status Tracker
+              </button>
+              <button className="cancel-btn" onClick={() => setShowSuccess(false)}>Close</button>
             </div>
           </div>
         </div>

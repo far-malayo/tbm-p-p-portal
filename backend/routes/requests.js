@@ -16,6 +16,231 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+const FRONTEND_BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
+const REQUEST_EXPIRY_DAYS = 7;
+
+function getExpiryDate(completedAt) {
+  if (!completedAt) return null;
+  const expiry = new Date(completedAt);
+  expiry.setDate(expiry.getDate() + REQUEST_EXPIRY_DAYS);
+  return expiry;
+}
+
+function isExpired(completedAt) {
+  const expiry = getExpiryDate(completedAt);
+  return !!expiry && Date.now() > expiry.getTime();
+}
+
+async function loadPublicRequest(token) {
+  const requestResult = await pool.query(
+    `SELECT r.*, a.name AS mis_name
+     FROM requests r
+     LEFT JOIN admins a ON r.mis_personnel = a.id
+     WHERE r.request_public_token = $1`,
+    [token]
+  );
+
+  if (!requestResult.rows.length) {
+    return null;
+  }
+
+  const requestRow = requestResult.rows[0];
+  const numericId = requestRow.id;
+  const appResult = await pool.query(
+    `SELECT application, permission, remarks FROM application_requests WHERE request_id = $1`,
+    [numericId]
+  );
+  const otherResult = await pool.query(
+    `SELECT type, remarks FROM other_requests WHERE request_id = $1`,
+    [numericId]
+  );
+  const credResult = await pool.query(
+    `SELECT application, username, password FROM application_credentials WHERE request_id = $1`,
+    [numericId]
+  );
+
+  return {
+    request: requestRow,
+    applications: appResult.rows,
+    others: otherResult.rows,
+    credentials: credResult.rows,
+  };
+}
+
+async function loadPublicRequestById(id) {
+  const requestResult = await pool.query(
+    `SELECT r.*, a.name AS mis_name
+     FROM requests r
+     LEFT JOIN admins a ON r.mis_personnel = a.id
+     WHERE r.id = $1`,
+    [id]
+  );
+
+  if (!requestResult.rows.length) {
+    return null;
+  }
+
+  const requestRow = requestResult.rows[0];
+  const appResult = await pool.query(
+    `SELECT application, permission, remarks FROM application_requests WHERE request_id = $1`,
+    [id]
+  );
+  const otherResult = await pool.query(
+    `SELECT type, remarks FROM other_requests WHERE request_id = $1`,
+    [id]
+  );
+  const credResult = await pool.query(
+    `SELECT application, username, password FROM application_credentials WHERE request_id = $1`,
+    [id]
+  );
+
+  return {
+    request: requestRow,
+    applications: appResult.rows,
+    others: otherResult.rows,
+    credentials: credResult.rows,
+  };
+}
+
+function sendRequesterCompletionEmail({ request, applications, others, credentials }) {
+  if (!request.requester_email) {
+    return Promise.resolve();
+  }
+
+  const detailsLink = `${FRONTEND_BASE_URL}/request-details/${request.request_public_token}`;
+  const trackerLink = `${FRONTEND_BASE_URL}/request-status/${request.request_public_token}`;
+  const statusLabel = String(request.status || '').toUpperCase();
+  const applicationRows = applications.length
+    ? applications.map((item) => `
+        <tr>
+          <td style="padding:8px;border:1px solid #ddd;">${item.application}</td>
+          <td style="padding:8px;border:1px solid #ddd;">${item.permission || '-'}</td>
+          <td style="padding:8px;border:1px solid #ddd;">${item.remarks || '-'}</td>
+        </tr>
+      `).join('')
+    : '<tr><td colspan="3" style="padding:8px;border:1px solid #ddd;">No application requests</td></tr>';
+
+  const otherRows = others.length
+    ? others.map((item) => `
+        <tr>
+          <td style="padding:8px;border:1px solid #ddd;">${item.type}</td>
+          <td style="padding:8px;border:1px solid #ddd;">${item.remarks || '-'}</td>
+        </tr>
+      `).join('')
+    : '<tr><td colspan="2" style="padding:8px;border:1px solid #ddd;">No other requests</td></tr>';
+
+  const credentialRows = credentials.length
+    ? credentials.map((item) => `
+        <tr>
+          <td style="padding:8px;border:1px solid #ddd;">${item.application}</td>
+          <td style="padding:8px;border:1px solid #ddd;">${item.username || '-'}</td>
+          <td style="padding:8px;border:1px solid #ddd;">${item.password || '-'}</td>
+        </tr>
+      `).join('')
+    : '<tr><td colspan="3" style="padding:8px;border:1px solid #ddd;">No credentials recorded</td></tr>';
+
+  return transporter.sendMail({
+    from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
+    to: request.requester_email,
+    subject: `Your Request Has Been Completed (Ref: ${request.request_id})`,
+    html: `
+      <div style="max-width:720px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:24px;font-family:Arial,sans-serif;background:#f9f9f9;">
+        <div style="text-align:center;margin-bottom:20px;">
+          <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+        </div>
+        <h2 style="text-align:center;color:#333;">Request Completed</h2>
+        <p>Hello <b>${request.associate_name}</b>,</p>
+        <p>Your request <strong>${request.request_id}</strong> has been marked as completed.</p>
+        <p><strong>Status:</strong> ${statusLabel}</p>
+
+        <div style="text-align:center;margin:24px 0;">
+          <a href="${detailsLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">View Completed Request</a>
+          
+        </div>
+
+        <h3 style="color:#333;">Request Summary</h3>
+        <p><strong>Department:</strong> ${request.department}</p>
+        <p><strong>Position:</strong> ${request.position}</p>
+        <p><strong>Manager:</strong> ${request.manager}</p>
+        <p><strong>Requested On:</strong> ${new Date(request.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+        <p><strong>Approved On:</strong> ${request.approval_date ? new Date(request.approval_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '-'}</p>
+        <p><strong>Completed On:</strong> ${request.completed_at ? new Date(request.completed_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '-'}</p>
+        <p><strong>Manager Remarks:</strong> ${request.manager_comment || '-'}</p>
+        <p><strong>MIS Remarks:</strong> ${request.mis_remarks || '-'}</p>
+
+
+
+        <p style="margin-top:20px;">The completed request details will remain available for 7 days from completion.</p>
+        <p>Thank you,<br/>MIS Department</p>
+      </div>
+    `,
+    attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
+  });
+}
+
+// GET /api/requests/public/:token/status
+router.get('/public/:token/status', async (req, res) => {
+  const { token } = req.params;
+
+  try {
+    const payload = await loadPublicRequest(token);
+    if (!payload) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+
+    const { request } = payload;
+    if (request.status === 'completed' && isExpired(request.completed_at)) {
+      return res.status(410).json({ error: 'This request tracker has expired' });
+    }
+
+    const expiresAt = request.status === 'completed' ? getExpiryDate(request.completed_at) : null;
+
+    res.json({
+      requestId: request.request_id,
+      status: request.status,
+      completedAt: request.completed_at,
+      expiresAt: expiresAt ? expiresAt.toISOString() : null,
+      detailsAvailable: request.status === 'completed' && !!request.completed_at && !isExpired(request.completed_at),
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/requests/public/:token/details
+router.get('/public/:token/details', async (req, res) => {
+  const { token } = req.params;
+
+  try {
+    const payload = await loadPublicRequest(token);
+    if (!payload) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+
+    const { request, applications, others, credentials } = payload;
+
+    if (request.status !== 'completed') {
+      return res.status(409).json({ error: 'Request details are only available after MIS completion' });
+    }
+
+    if (isExpired(request.completed_at)) {
+      return res.status(410).json({ error: 'This completed request is no longer available' });
+    }
+
+    res.json({
+      ...request,
+      applications,
+      others,
+      credentials,
+      expiresAt: getExpiryDate(request.completed_at)?.toISOString() ?? null,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ─── PUBLIC: Manager review ───────────────────────────────────────────────────
 
 // GET /api/requests/request/:token
@@ -247,6 +472,16 @@ router.post("/mis/:token/complete", async (req, res) => {
     );
 
     await client.query('COMMIT');
+
+    try {
+      const payload = await loadPublicRequestById(numericId);
+      if (payload) {
+        await sendRequesterCompletionEmail(payload);
+      }
+    } catch (emailErr) {
+      console.error('Failed to send requester completion email:', emailErr);
+    }
+
     res.json({ message: "Access successfully created" });
   } catch (err) {
     await client.query('ROLLBACK');
