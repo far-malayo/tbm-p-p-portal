@@ -447,7 +447,7 @@ export default function AdminAccounts() {
                     <label>Email <span style={{ color: "red" }}>*</span></label>
                     <input
                       type="email"
-                      placeholder="e.g. juan@bellevue.com"
+                      placeholder="e.g. jdelacruz@thebellevue.com"
                       value={createForm.email}
                       onChange={e => updateCreate("email", e.target.value)}
                       maxLength={100}

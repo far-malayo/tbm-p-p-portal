@@ -364,12 +364,12 @@ export default function ManagerEmails() {
             </select>
 
             <label className="me-label">Manager Name</label>
-            <input className="me-input" placeholder="eg. juan dela cruz"
+            <input className="me-input" placeholder="eg. Juan dela Cruz"
               value={newManager.managername} maxLength={50}
               onChange={e => setNewManager({ ...newManager, managername: e.target.value })} />
 
             <label className="me-label">Email Address</label>
-            <input className="me-input" type="email" placeholder="e.g. maria@bellevue.com"
+            <input className="me-input" type="email" placeholder="e.g. jdelacruz@thebellevue.com"
               value={newManager.email} maxLength={100}
               onChange={e => setNewManager({ ...newManager, email: e.target.value })} />
 

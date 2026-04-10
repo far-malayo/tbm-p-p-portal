@@ -15,7 +15,13 @@ import ExcelJS from "exceljs";
 
 interface Application { application: string; permission: string; remarks: string; }
 interface Other       { type: string; remarks: string; }
-interface Credential  { application: string; username: string; password: string; }
+interface Credential  {
+  id: number;
+  application: string;
+  username: string;
+  password: string | null;
+  has_password?: boolean;
+}
 
 interface Request {
   id?: number;
@@ -188,6 +194,10 @@ export default function Repository() {
   const [requestToDelete, setRequestToDelete]   = useState<Request | null>(null);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [requestToArchive, setRequestToArchive] = useState<Request | null>(null);
+  const [showPasswordPrompt, setShowPasswordPrompt] = useState(false);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [revealingPassword, setRevealingPassword] = useState(false);
+  const [credentialToReveal, setCredentialToReveal] = useState<Credential | null>(null);
 
   // Track loading state for the "Review Request" button individually
   const [generatingToken, setGeneratingToken] = useState(false);
@@ -377,6 +387,52 @@ export default function Repository() {
       else fetchRequests();
     } catch (err: any) {
       toast.error(err.response?.data?.error || "Failed to delete request");
+    }
+  };
+
+  const handlePromptRevealPassword = (credential: Credential) => {
+    setCredentialToReveal(credential);
+    setAdminPassword("");
+    setShowPasswordPrompt(true);
+  };
+
+  const handleRevealPassword = async () => {
+    if (!selectedRequest?.id || !credentialToReveal) return;
+
+    if (!adminPassword.trim()) {
+      toast.error("Please enter your admin password");
+      return;
+    }
+
+    setRevealingPassword(true);
+    try {
+      const res = await axios.post(
+        `/api/requests/requests/${selectedRequest.id}/credentials/${credentialToReveal.id}/reveal`,
+        { adminPassword },
+        { withCredentials: true }
+      );
+
+      const revealedPassword = res.data?.password ?? null;
+      setSelectedRequest((prev) => {
+        if (!prev?.credentials) return prev;
+        return {
+          ...prev,
+          credentials: prev.credentials.map((cred) =>
+            cred.id === credentialToReveal.id
+              ? { ...cred, password: revealedPassword }
+              : cred
+          ),
+        };
+      });
+
+      toast.success("Password revealed");
+      setShowPasswordPrompt(false);
+      setCredentialToReveal(null);
+      setAdminPassword("");
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to reveal password");
+    } finally {
+      setRevealingPassword(false);
     }
   };
 
@@ -1620,7 +1676,24 @@ export default function Repository() {
                       <thead><tr><th>Application</th><th>Username</th><th>Password</th></tr></thead>
                       <tbody>
                         {selectedRequest.credentials.map((c, i) => (
-                          <tr key={i}><td>{c.application}</td><td>{c.username}</td><td>{c.password}</td></tr>
+                          <tr key={c.id ?? i}>
+                            <td>{c.application}</td>
+                            <td>{c.username || "-"}</td>
+                            <td>
+                              {c.password ? (
+                                <span>{c.password}</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="rp-reveal-password-btn"
+                                  disabled={!c.has_password}
+                                  onClick={() => handlePromptRevealPassword(c)}
+                                >
+                                  {c.has_password ? "Reveal Password" : "Not set"}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
                         ))}
                       </tbody>
                     </table>
@@ -1653,6 +1726,45 @@ export default function Repository() {
                 onClick={() => { setShowModal(false); setSelectedRequest(null); }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPasswordPrompt && credentialToReveal && (
+        <div className="rp-confirm-overlay" onClick={() => { setShowPasswordPrompt(false); setCredentialToReveal(null); }}>
+          <div className="rp-confirm-modal" onClick={e => e.stopPropagation()}>
+            <h3>Confirm Identity</h3>
+            <p>Re-enter your admin password to reveal the credential password.</p>
+            <input
+              type="password"
+              className="rp-password-prompt-input"
+              placeholder="Admin password"
+              value={adminPassword}
+              onChange={(e) => setAdminPassword(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleRevealPassword();
+                }
+              }}
+              autoFocus
+            />
+            <div className="rp-confirm-actions" style={{ marginTop: "12px" }}>
+              <button className="rp-confirm-yes" onClick={handleRevealPassword} disabled={revealingPassword}>
+                {revealingPassword ? "Verifying..." : "Reveal"}
+              </button>
+              <button
+                className="rp-confirm-no"
+                onClick={() => {
+                  setShowPasswordPrompt(false);
+                  setCredentialToReveal(null);
+                  setAdminPassword("");
+                }}
+                disabled={revealingPassword}
+              >
+                Cancel
               </button>
             </div>
           </div>

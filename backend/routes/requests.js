@@ -4,6 +4,7 @@ const router = express.Router();
 const pool = require('../db');
 const nodemailer = require('nodemailer');
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcrypt');
 const auth = require('../middleware/auth');
 
 const transporter = nodemailer.createTransport({
@@ -17,20 +18,33 @@ const transporter = nodemailer.createTransport({
 });
 
 const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
-const REQUESTER_COMPLETED_EXPIRY_DAYS = 15;
-const MANAGER_REVIEWED_EXPIRY_DAYS = 30;
-const ADMIN_COMPLETED_EXPIRY_DAYS = 180;
+const CREDENTIAL_ENCRYPTION_KEY = process.env.CREDENTIAL_ENCRYPTION_KEY || process.env.JWT_SECRET;
 
-function getExpiryDate(baseDate, expiryDays) {
-  if (!baseDate) return null;
-  const expiry = new Date(baseDate);
-  expiry.setDate(expiry.getDate() + expiryDays);
-  return expiry;
+let credentialEncryptionColumnEnsured = false;
+
+function isBcryptHash(value) {
+  return typeof value === 'string' && /^\$2[aby]\$\d{2}\$/.test(value);
 }
 
-function isExpired(baseDate, expiryDays) {
-  const expiry = getExpiryDate(baseDate, expiryDays);
-  return !!expiry && Date.now() > expiry.getTime();
+function sanitizeCredentialRow(row) {
+  return {
+    id: row.id,
+    application: row.application,
+    username: row.username,
+    password: null,
+    has_password: Boolean(row.has_password),
+  };
+}
+
+async function ensureCredentialEncryptionColumn() {
+  if (credentialEncryptionColumnEnsured) return;
+
+  await pool.query(
+    `ALTER TABLE application_credentials
+     ADD COLUMN IF NOT EXISTS password_encrypted TEXT`
+  );
+
+  credentialEncryptionColumnEnsured = true;
 }
 
 async function loadPublicRequest(token) {
@@ -57,7 +71,12 @@ async function loadPublicRequest(token) {
     [numericId]
   );
   const credResult = await pool.query(
-    `SELECT application, username, password FROM application_credentials WHERE request_id = $1`,
+    `SELECT id, application, username,
+            CASE
+              WHEN COALESCE(password_encrypted, '') <> '' OR COALESCE(password, '') <> '' THEN TRUE
+              ELSE FALSE
+            END AS has_password
+     FROM application_credentials WHERE request_id = $1`,
     [numericId]
   );
 
@@ -65,7 +84,7 @@ async function loadPublicRequest(token) {
     request: requestRow,
     applications: appResult.rows,
     others: otherResult.rows,
-    credentials: credResult.rows,
+    credentials: credResult.rows.map(sanitizeCredentialRow),
   };
 }
 
@@ -92,7 +111,12 @@ async function loadPublicRequestById(id) {
     [id]
   );
   const credResult = await pool.query(
-    `SELECT application, username, password FROM application_credentials WHERE request_id = $1`,
+    `SELECT id, application, username,
+            CASE
+              WHEN COALESCE(password_encrypted, '') <> '' OR COALESCE(password, '') <> '' THEN TRUE
+              ELSE FALSE
+            END AS has_password
+     FROM application_credentials WHERE request_id = $1`,
     [id]
   );
 
@@ -100,7 +124,7 @@ async function loadPublicRequestById(id) {
     request: requestRow,
     applications: appResult.rows,
     others: otherResult.rows,
-    credentials: credResult.rows,
+    credentials: credResult.rows.map(sanitizeCredentialRow),
   };
 }
 
@@ -172,7 +196,7 @@ function sendRequesterCompletionEmail({ request, applications, others, credentia
 
 
 
-        <p style="margin-top:20px;">The completed request details will remain available for 15 days from completion.</p>
+        <p style="margin-top:20px;">Request data is retained in the system; access depends on your active link token.</p>
         <p>Thank you,<br/>MIS Department</p>
       </div>
     `,
@@ -191,22 +215,13 @@ router.get('/public/:token/status', async (req, res) => {
     }
 
     const { request } = payload;
-    if (request.status === 'completed' && isExpired(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)) {
-      return res.status(410).json({ error: 'This request tracker has expired (15 days after completion).' });
-    }
-
-    const expiresAt = request.status === 'completed'
-      ? getExpiryDate(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)
-      : null;
 
     res.json({
       requestId: request.request_id,
       status: request.status,
       completedAt: request.completed_at,
-      expiresAt: expiresAt ? expiresAt.toISOString() : null,
-      detailsAvailable: request.status === 'completed'
-        && !!request.completed_at
-        && !isExpired(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS),
+      expiresAt: null,
+      detailsAvailable: request.status === 'completed',
     });
   } catch (err) {
     console.error(err);
@@ -230,16 +245,12 @@ router.get('/public/:token/details', async (req, res) => {
       return res.status(409).json({ error: 'Request details are only available after MIS completion' });
     }
 
-    if (isExpired(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)) {
-      return res.status(410).json({ error: 'This completed request is no longer available (15-day limit).' });
-    }
-
     res.json({
       ...request,
       applications,
       others,
       credentials,
-      expiresAt: getExpiryDate(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)?.toISOString() ?? null,
+      expiresAt: null,
     });
   } catch (err) {
     console.error(err);
@@ -270,16 +281,6 @@ router.get('/request/:token', async (req, res) => {
     if (!requestResult.rows.length) return res.status(404).json({ error: 'Request not found' });
 
     const requestRow = requestResult.rows[0];
-    const reviewedStatuses = ['approved', 'declined', 'completed'];
-    const reviewedAt = requestRow.approval_date;
-
-    if (
-      reviewedStatuses.includes(requestRow.status)
-      && reviewedAt
-      && isExpired(reviewedAt, MANAGER_REVIEWED_EXPIRY_DAYS)
-    ) {
-      return res.status(410).json({ error: 'This manager review link has expired (30 days after review).' });
-    }
 
     const numericId = requestRow.id;
 
@@ -292,18 +293,10 @@ router.get('/request/:token', async (req, res) => {
       [numericId]
     );
 
-    const reviewExpiresAt = (
-      reviewedStatuses.includes(requestRow.status)
-      && reviewedAt
-    )
-      ? getExpiryDate(reviewedAt, MANAGER_REVIEWED_EXPIRY_DAYS)?.toISOString() ?? null
-      : null;
-
     res.json({
       ...requestRow,
       applications: appResult.rows,
       others: otherResult.rows,
-      reviewExpiresAt,
     });
   } catch (err) {
     console.error(err);
@@ -360,7 +353,8 @@ router.post('/request/:token/decision', async (req, res) => {
         for (const admin of adminResult.rows) {
           const adminToken = jwt.sign(
             { requestID, adminId: admin.id },
-            process.env.JWT_SECRET
+            process.env.JWT_SECRET,
+            { expiresIn: '100d' }
           );
 
           await transporter.sendMail({
@@ -428,13 +422,6 @@ router.get('/mis/:token', async (req, res) => {
     if (!requestResult.rows.length) return res.status(404).json({ error: 'Request not found' });
 
     const requestRow = requestResult.rows[0];
-    if (
-      requestRow.status === 'completed'
-      && isExpired(requestRow.completed_at, ADMIN_COMPLETED_EXPIRY_DAYS)
-    ) {
-      return res.status(410).json({ error: 'This MIS link has expired (6 months after completion).' });
-    }
-
     const numericId = requestRow.id;
 
     const appResult = await pool.query(
@@ -446,7 +433,12 @@ router.get('/mis/:token', async (req, res) => {
       [numericId]
     );
     const credResult = await pool.query(
-      `SELECT application, username, password FROM application_credentials WHERE request_id = $1`,
+      `SELECT id, application, username,
+              CASE
+                WHEN COALESCE(password_encrypted, '') <> '' OR COALESCE(password, '') <> '' THEN TRUE
+                ELSE FALSE
+              END AS has_password
+       FROM application_credentials WHERE request_id = $1`,
       [numericId]
     );
     const adminResult = await pool.query(
@@ -457,11 +449,8 @@ router.get('/mis/:token', async (req, res) => {
       ...requestRow,
       applications: appResult.rows,
       others: otherResult.rows,
-      credentials: credResult.rows,
+      credentials: credResult.rows.map(sanitizeCredentialRow),
       adminList: adminResult.rows,
-      expiresAt: requestRow.status === 'completed'
-        ? getExpiryDate(requestRow.completed_at, ADMIN_COMPLETED_EXPIRY_DAYS)?.toISOString() ?? null
-        : null,
     });
   } catch (err) {
     console.error(err);
@@ -489,10 +478,15 @@ router.post("/mis/:token/complete", async (req, res) => {
   const client = await pool.connect();
 
   try {
+    if (!CREDENTIAL_ENCRYPTION_KEY) {
+      return res.status(500).json({ error: 'Credential encryption key is not configured' });
+    }
+
+    await ensureCredentialEncryptionColumn();
     await client.query('BEGIN');
 
     const rowResult = await client.query(
-      `SELECT id, status, completed_at FROM requests WHERE request_id = $1`,
+      `SELECT id, status FROM requests WHERE request_id = $1`,
       [requestID]
     );
     if (!rowResult.rows.length) {
@@ -500,27 +494,34 @@ router.post("/mis/:token/complete", async (req, res) => {
       return res.status(404).json({ error: "Request not found" });
     }
 
-    const {
-      id: numericId,
-      status: currentStatus,
-      completed_at: completedAt,
-    } = rowResult.rows[0];
+    const { id: numericId, status: currentStatus } = rowResult.rows[0];
 
     if (currentStatus === 'completed') {
-      if (isExpired(completedAt, ADMIN_COMPLETED_EXPIRY_DAYS)) {
-        await client.query('ROLLBACK');
-        return res.status(410).json({ error: 'This completed request is already past the 6-month retention period.' });
-      }
-
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'This request has already been completed.' });
     }
 
     for (const cred of credentials) {
+      const plainPassword = String(cred.password || '').trim();
+      const hashedPassword = plainPassword ? await bcrypt.hash(plainPassword, 10) : null;
+
       await client.query(
-        `INSERT INTO application_credentials (request_id, application, username, password)
-         VALUES ($1, $2, $3, $4)`,
-        [numericId, cred.application, cred.username, cred.password]
+        `INSERT INTO application_credentials (request_id, application, username, password, password_encrypted)
+         VALUES (
+           $1,
+           $2,
+           $3,
+           $4,
+           CASE WHEN $5::text = '' THEN NULL ELSE pgp_sym_encrypt($5, $6)::text END
+         )`,
+        [
+          numericId,
+          cred.application,
+          cred.username,
+          hashedPassword,
+          plainPassword,
+          CREDENTIAL_ENCRYPTION_KEY,
+        ]
       );
     }
 
@@ -950,9 +951,93 @@ router.get("/requests/:id/details", auth, async (req, res) => {
     const request = requestResult.rows[0];
     const appResult   = await pool.query(`SELECT application, permission, remarks FROM application_requests WHERE request_id = $1`, [id]);
     const otherResult = await pool.query(`SELECT type, remarks FROM other_requests WHERE request_id = $1`, [id]);
-    const credResult  = await pool.query(`SELECT application, username, password FROM application_credentials WHERE request_id = $1`, [id]);
+    const credResult  = await pool.query(
+      `SELECT id, application, username,
+              CASE
+                WHEN COALESCE(password_encrypted, '') <> '' OR COALESCE(password, '') <> '' THEN TRUE
+                ELSE FALSE
+              END AS has_password
+       FROM application_credentials
+       WHERE request_id = $1`,
+      [id]
+    );
 
-    res.json({ ...request, applications: appResult.rows, others: otherResult.rows, credentials: credResult.rows });
+    res.json({
+      ...request,
+      applications: appResult.rows,
+      others: otherResult.rows,
+      credentials: credResult.rows.map(sanitizeCredentialRow),
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/requests/requests/:id/credentials/:credentialId/reveal
+router.post('/requests/:id/credentials/:credentialId/reveal', auth, async (req, res) => {
+  const { id, credentialId } = req.params;
+  const { adminPassword } = req.body;
+
+  if (!adminPassword || !String(adminPassword).trim()) {
+    return res.status(400).json({ error: 'Admin password is required' });
+  }
+
+  if (!CREDENTIAL_ENCRYPTION_KEY) {
+    return res.status(500).json({ error: 'Credential encryption key is not configured' });
+  }
+
+  try {
+    await ensureCredentialEncryptionColumn();
+
+    const adminResult = await pool.query(
+      'SELECT password FROM admins WHERE id = $1',
+      [req.user.id]
+    );
+
+    if (!adminResult.rows.length) {
+      return res.status(404).json({ error: 'Admin account not found' });
+    }
+
+    const validPassword = await bcrypt.compare(String(adminPassword), adminResult.rows[0].password);
+    if (!validPassword) {
+      return res.status(401).json({ error: 'Invalid admin password' });
+    }
+
+    const credentialResult = await pool.query(
+      `SELECT id, request_id, application, username, password, password_encrypted
+       FROM application_credentials
+       WHERE id = $1 AND request_id = $2`,
+      [credentialId, id]
+    );
+
+    if (!credentialResult.rows.length) {
+      return res.status(404).json({ error: 'Credential not found' });
+    }
+
+    const credential = credentialResult.rows[0];
+    let revealedPassword = null;
+
+    if (credential.password_encrypted) {
+      const decrypted = await pool.query(
+        `SELECT pgp_sym_decrypt($1::bytea, $2) AS password`,
+        [credential.password_encrypted, CREDENTIAL_ENCRYPTION_KEY]
+      );
+      revealedPassword = decrypted.rows[0]?.password || null;
+    } else if (credential.password && !isBcryptHash(credential.password)) {
+      revealedPassword = credential.password;
+    }
+
+    if (!revealedPassword) {
+      return res.status(404).json({ error: 'Password cannot be revealed for this credential' });
+    }
+
+    res.json({
+      id: credential.id,
+      application: credential.application,
+      username: credential.username,
+      password: revealedPassword,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
@@ -1033,7 +1118,8 @@ router.get("/requests/:id/mis-token", auth, async (req, res) => {
 
     const token = jwt.sign(
       { requestID },
-      process.env.JWT_SECRET
+      process.env.JWT_SECRET,
+      { expiresIn: "100d" }
     );
 
     res.json({ token });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "../design/PublicRequest.css";
@@ -44,7 +44,6 @@ interface MISRequest {
   mis_name?: string;
   completed_at?: string;
   mis_remarks?: string;
-  expiresAt?: string | null;
 }
 
 type PageState = "loading" | "loaded" | "error";
@@ -64,7 +63,6 @@ export default function MISReview() {
 
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showPopup, setShowPopup]           = useState(false);
-  const alreadyCreatedToastShown            = useRef(false);
 
   // ── Fetch the MIS request ─────────────────────────────────────────────────
   useEffect(() => {
@@ -109,14 +107,11 @@ export default function MISReview() {
     if (
       pageState !== "loaded" ||
       !fromAdmin ||
-      request?.status !== "completed" ||
-      alreadyCreatedToastShown.current
+      request?.status !== "completed"
     ) {
       return;
     }
 
-    toast.info("Access has already been created for this request.");
-    alreadyCreatedToastShown.current = true;
   }, [pageState, fromAdmin, request?.status]);
 
   const formatDate = (val?: string) => {
@@ -196,12 +191,6 @@ export default function MISReview() {
                 <span>{request.mis_name ?? ""}</span>
                 <strong>Completion Date</strong>
                 <span>{formatDate(request.completed_at)}</span>
-                {request.expiresAt ? (
-                  <>
-                    
-                  </>
-                ) : null}
-                
               </div>
             </section>
           </div>

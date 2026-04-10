@@ -64,6 +64,7 @@ CREATE TABLE IF NOT EXISTS application_credentials (
 	application TEXT NOT NULL,
 	username TEXT,
 	password TEXT,
+	password_encrypted TEXT,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -115,3 +116,6 @@ ALTER TABLE requests
 
 ALTER TABLE requests
 	ALTER COLUMN request_public_token SET NOT NULL;
+
+ALTER TABLE application_credentials
+	ADD COLUMN IF NOT EXISTS password_encrypted TEXT;

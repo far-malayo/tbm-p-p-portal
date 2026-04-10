@@ -9,7 +9,13 @@ import '../design/PublicRequest.css';
 
 interface Application { application: string; permission: string; remarks: string; }
 interface Other { type: string; remarks: string; }
-interface Credential { application: string; username: string; password: string; }
+interface Credential {
+  id: number;
+  application: string;
+  username: string;
+  password: string | null;
+  has_password?: boolean;
+}
 
 interface RequestDetailsData {
   request_id: string;
@@ -93,7 +99,7 @@ export default function RequestDetails() {
             <div className="public-error-card">
               <h2>Request Details Unavailable</h2>
               <p>{error}</p>
-              <p>The completed request details can only be viewed for 15 days after MIS completion.</p>
+              <p>Completed request access depends on the validity of the link token.</p>
             </div>
           </div>
         ) : data ? (
@@ -105,12 +111,6 @@ export default function RequestDetails() {
               </div>
               <div className={`public-status-pill ${data.status.toLowerCase()}`}>{data.status}</div>
             </div>
-
-            {data.expiresAt && (
-              <div className="public-callout" style={{ marginBottom: '18px' }}>
-                This completed request is available until {formatDate(data.expiresAt)}.
-              </div>
-            )}
 
             
 
@@ -205,7 +205,7 @@ export default function RequestDetails() {
                     <tr key={`${item.application}-${index}`}>
                       <td>{item.application}</td>
                       <td>{item.username || '-'}</td>
-                      <td>{item.password || '-'}</td>
+                      <td>{item.has_password ? 'Hidden for security' : '-'}</td>
                     </tr>
                   )) : (
                     <tr><td colSpan={3}>No credentials recorded</td></tr>

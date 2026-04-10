@@ -90,7 +90,6 @@ export default function RequestTracker() {
               <div className="public-status-meta">
                 <span><strong>Reference:</strong> {data.requestId}</span>
                 {data.completedAt && <span><strong>Completed:</strong> {formatDate(data.completedAt)}</span>}
-                {data.expiresAt && <span><strong>Available until:</strong> {formatDate(data.expiresAt)}</span>}
               </div>
 
               <div className="public-callout">
@@ -108,9 +107,9 @@ export default function RequestTracker() {
                 </div>
               )}
 
-              {data.status === 'completed' && data.detailsAvailable && data.expiresAt && (
+              {data.status === 'completed' && data.detailsAvailable && (
                 <p>
-                  This tracker and the completed request details remain available for 15 days.
+                  This completed request is accessible while your link token remains valid.
                 </p>
               )}
 

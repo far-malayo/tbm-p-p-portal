@@ -737,6 +737,28 @@
 }
 .rp-modal-table tbody tr:last-child td { border-bottom: none; }
 
+.rp-reveal-password-btn {
+  background: #f0f0ec;
+  color: #6a5721;
+  border: 1px solid rgba(184,150,62,0.35);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-family: 'Josefin Sans', serif;
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.rp-reveal-password-btn:hover {
+  background: #e8e6dd;
+}
+
+.rp-reveal-password-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .rp-modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -785,6 +807,20 @@
 }
 .rp-confirm-modal p { color: #555; font-size: 0.9rem; margin: 0 0 22px; line-height: 1.6; }
 .rp-confirm-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+.rp-password-prompt-input {
+  width: 100%;
+  border: 1px solid rgba(184,150,62,0.35);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  box-sizing: border-box;
+}
+
+.rp-password-prompt-input:focus {
+  outline: none;
+  border-color: #b8963e;
+}
 
 .rp-confirm-yes {
   background: #b8963e; color: #fff;

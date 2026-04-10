@@ -146,7 +146,7 @@ router.post('/', async (req, res) => {
                   Track Request Status
                 </a>
               </div>
-              <p>This tracker will remain available until the request is completed. After MIS completion, the request details will stay available for 15 days.</p>
+           
               <p>Thank you,<br/>MIS Department</p>
             </div>
           `,
@@ -161,7 +161,8 @@ router.post('/', async (req, res) => {
       } else {
         const token = jwt.sign(
           { requestID, type: 'manager_review' },
-          process.env.JWT_SECRET
+          process.env.JWT_SECRET,
+          { expiresIn: '100d' }
         );
 
         const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;
