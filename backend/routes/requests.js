@@ -196,7 +196,7 @@ function sendRequesterCompletionEmail({ request, applications, others, credentia
 
 
 
-        <p style="margin-top:20px;">Request data is retained in the system; access depends on your active link token.</p>
+        
         <p>Thank you,<br/>MIS Department</p>
       </div>
     `,

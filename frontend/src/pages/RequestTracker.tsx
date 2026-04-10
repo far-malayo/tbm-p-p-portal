@@ -109,15 +109,11 @@ export default function RequestTracker() {
 
               {data.status === 'completed' && data.detailsAvailable && (
                 <p>
-                  This completed request is accessible while your link token remains valid.
-                </p>
-              )}
-
-              {data.status !== 'completed' && (
-                <p>
                   Keep this link for live status updates.
                 </p>
               )}
+
+              
             </div>
           </div>
         ) : null}
