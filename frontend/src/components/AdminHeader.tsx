@@ -8,6 +8,7 @@ import emailvector from '../assets/email.svg';
 import lockvector from '../assets/lock.svg';
 import editvector from '../assets/edit.svg';
 import { logout } from '../api/auth';
+import ThemeToggle from './ThemeToggle';
 
 const NAV_ITEMS = [
   {
@@ -143,6 +144,12 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
           color: #b8963e; margin: 0;
           white-space: nowrap;
           transition: opacity 0.3s ease;
+        }
+        .hdr-actions {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          flex-shrink: 0;
         }
         .hdr-rule {
           display: block; height: 1px;
@@ -325,6 +332,7 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
           .hdr-title-block { position: static; transform: none; text-align: center; flex: 1; margin: 0 10px; }
           .hdr-title { font-size: 12px; letter-spacing: 2px; white-space: normal; }
           .hdr-rule { width: 60%; }
+          .hdr-actions { gap: 8px; }
           .hdr-burger { width: 42px; height: 42px; padding: 10px; }
           .hdr-sidebar { width: 220px; }
         }
@@ -332,6 +340,7 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
           .hdr-bar { height: auto; flex-direction: row; align-items: center; padding: 10px 12px; }
           .hdr-logo { height: 50px; }
           .hdr-title { font-size: 11px; letter-spacing: 1.5px; }
+          .hdr-actions { gap: 6px; }
           .hdr-burger { width: 38px; height: 38px; }
           .hdr-burger-line { width: 18px; }
           .hdr-sidebar { width: 85%; max-width: 260px; }
@@ -350,16 +359,19 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
             <span className="hdr-rule" />
           </div>
 
-          <button
-            className={`hdr-burger${sidebarOpen ? ' is-open' : ''}`}
-            onClick={() => setSidebarOpen(prev => !prev)}
-            aria-label="Toggle navigation menu"
-            aria-expanded={sidebarOpen}
-          >
-            <span className="hdr-burger-line" />
-            <span className="hdr-burger-line" />
-            <span className="hdr-burger-line" />
-          </button>
+          <div className="hdr-actions">
+            <ThemeToggle className="theme-toggle--header" />
+            <button
+              className={`hdr-burger${sidebarOpen ? ' is-open' : ''}`}
+              onClick={() => setSidebarOpen(prev => !prev)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={sidebarOpen}
+            >
+              <span className="hdr-burger-line" />
+              <span className="hdr-burger-line" />
+              <span className="hdr-burger-line" />
+            </button>
+          </div>
         </header>
 
         <div

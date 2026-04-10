@@ -58,4 +58,5 @@ docker-compose up --build
 ## Notes
 - The initial super admin account is seeded from `backend/db/init/002_seed.sql`.
 - Backend environment variables are loaded from `backend/.env`.
+- Set `FRONTEND_URL` in `backend/.env` to the browser origin of the frontend so CORS and email links stay aligned.
 - If `backend/.env` is missing in your copy, create it before starting containers.

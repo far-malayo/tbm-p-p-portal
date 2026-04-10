@@ -10,7 +10,6 @@ import vectorasc from '../assets/Vector ASE.svg';
 import vectordesc from '../assets/Vector DES.svg';
 import axios from 'axios';
 
-const API_BASE = "";
 
 interface ManagerEmail {
   id?: number;
@@ -59,7 +58,7 @@ export default function ManagerEmails() {
   // ── Fetch ─────────────────────────────────────────────────
   const fetchManagers = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/api/managers/manager-emails`, {
+      const res = await axios.get(`/api/managers/manager-emails`, {
         params: { page: currentPage, limit: recordsPerPage, search, sortField, sortOrder },
         withCredentials: true,
       });
@@ -74,7 +73,7 @@ export default function ManagerEmails() {
 
   useEffect(() => {
     axios
-      .get(`${API_BASE}/api/dropdowns`)
+      .get(`/api/dropdowns`)
       .then((res) => {
         const values = Array.isArray(res.data?.department)
           ? res.data.department.map((item: { value: string }) => item.value)
@@ -153,7 +152,7 @@ export default function ManagerEmails() {
     }
     try {
       await axios.post(
-        `${API_BASE}/api/managers/manager-emails`,
+        `/api/managers/manager-emails`,
         { department: newManager.department, managername: newManager.managername, email: newManager.email },
         { withCredentials: true }
       );
@@ -176,7 +175,7 @@ export default function ManagerEmails() {
     }
     try {
       await axios.put(
-        `${API_BASE}/api/managers/manager-emails/${selectedManager.id}`,
+        `/api/managers/manager-emails/${selectedManager.id}`,
         { department: selectedManager.department, managername: selectedManager.managername, email: selectedManager.email },
         { withCredentials: true }
       );
@@ -194,7 +193,7 @@ export default function ManagerEmails() {
     if (!managerToDelete) return;
     try {
       await axios.delete(
-        `${API_BASE}/api/managers/manager-emails/${managerToDelete.id}`,
+        `/api/managers/manager-emails/${managerToDelete.id}`,
         { withCredentials: true }
       );
       toast.success('Manager email deleted');
@@ -365,7 +364,7 @@ export default function ManagerEmails() {
             </select>
 
             <label className="me-label">Manager Name</label>
-            <input className="me-input" placeholder="e.g. Maria Madrigal"
+            <input className="me-input" placeholder="eg. juan dela cruz"
               value={newManager.managername} maxLength={50}
               onChange={e => setNewManager({ ...newManager, managername: e.target.value })} />
 

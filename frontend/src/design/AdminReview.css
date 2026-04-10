@@ -235,7 +235,7 @@ textarea {
   padding: 10px 14px;
   border: 1px solid rgba(178, 137, 46, 0.22);
   border-radius: 8px;
-  background: rgba(120, 202, 97, 0.147);
+  background: rgb(200, 221, 194);
   color: #5e4614;
 }
 
@@ -328,6 +328,21 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  background: #f8f8f8;
+  border: 1px solid rgba(178, 137, 46, 0.16);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12);
+}
+
+.admin-review-card .public-request-head {
+  border-bottom-color: rgba(178, 137, 46, 0.2);
+}
+
+.admin-review-card .public-request-kicker {
+  color: rgba(178, 137, 46, 0.7);
+}
+
+.admin-review-card .public-request-title {
+  color: #b2892e;
 }
 
 .admin-review-section {
@@ -360,6 +375,41 @@ textarea {
   color: #333;
   line-height: 1.6;
   white-space: pre-wrap;
+}
+
+:root[data-theme='dark'] .admin-review-card {
+  background: linear-gradient(165deg, #1f2631 0%, #151b24 100%);
+  border-color: rgba(178, 137, 46, 0.34);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme='dark'] .admin-review-card .public-request-head {
+  border-bottom-color: rgba(243, 229, 191, 0.22);
+}
+
+:root[data-theme='dark'] .admin-review-card .public-request-kicker {
+  color: rgba(238, 214, 151, 0.88);
+}
+
+:root[data-theme='dark'] .admin-review-card .public-request-title {
+  color: #f2dfb0;
+}
+
+:root[data-theme='dark'] .admin-review-section {
+  background: rgba(33, 42, 56, 0.9);
+  border-color: rgba(198, 162, 82, 0.38);
+}
+
+:root[data-theme='dark'] .admin-review-section h3 {
+  color: #f0dcae;
+}
+
+:root[data-theme='dark'] .admin-review-grid strong {
+  color: #e7d8b1;
+}
+
+:root[data-theme='dark'] .admin-review-grid span {
+  color: #f4f6fb;
 }
 
 .admin-review-grid--requests {

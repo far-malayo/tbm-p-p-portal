@@ -55,7 +55,6 @@ const FALLBACK_OTHER_TYPES = [
 const EMPTY_APPLICATION: Application = { application: "", permission: "", remarks: "" };
 const EMPTY_OTHER: OtherRequest = { type: "", remarks: "" };
 
-const API_BASE = "";
 
 export default function Form() {
   const [page, setPage] = useState(1);
@@ -83,14 +82,14 @@ export default function Form() {
   // Fetch all managers on mount
   useEffect(() => {
     axios
-      .get(`${API_BASE}/api/managers/manager-emails`)
+      .get(`/api/managers/manager-emails`)
       .then(res => setManagers(res.data.data))
       .catch(() => toast.error('Failed to load managers. Please refresh the page.'));
   }, []);
 
   useEffect(() => {
     axios
-      .get(`${API_BASE}/api/dropdowns`)
+      .get(`/api/dropdowns`)
       .then((res) => {
         const nextDepartments = Array.isArray(res.data?.department)
           ? res.data.department.map((item: { value: string }) => item.value)
@@ -216,7 +215,7 @@ export default function Form() {
     setLoading(true);
 
     try {
-      const res = await axios.post(`${API_BASE}/api/submitRequests`, data, { withCredentials: true });
+      const res = await axios.post(`/api/submitRequests`, data, { withCredentials: true });
       setTrackerLink(res.data?.statusTrackerLink || '');
       setSubmittedRequestId(res.data?.requestID || '');
       toast.success('Request submitted successfully!');

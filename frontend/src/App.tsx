@@ -10,26 +10,29 @@ import DropdownEdit from './pages/DropdownEdit';
 import RequestTracker from './pages/RequestTracker';
 import RequestDetails from './pages/RequestDetails';
 import ProtectedRoute from './routes/ProtectedRoute';
+import { ThemeProvider } from './contexts/ThemeContext';
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Public routes */}
-        <Route path="/"                    element={<Login />} />
-        <Route path="/login"               element={<Login />} />
-        <Route path="/form"                element={<Form />} />
-        <Route path="/request-status/:token" element={<RequestTracker />} />
-        <Route path="/request-details/:token" element={<RequestDetails />} />
-        <Route path="/managerReview/:token" element={<ManagerReview />} />
-        <Route path="/mis/:token"          element={<MISReview />} />
+    <ThemeProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Public routes */}
+          <Route path="/"                    element={<Login />} />
+          <Route path="/login"               element={<Login />} />
+          <Route path="/form"                element={<Form />} />
+          <Route path="/request-status/:token" element={<RequestTracker />} />
+          <Route path="/request-details/:token" element={<RequestDetails />} />
+          <Route path="/managerReview/:token" element={<ManagerReview />} />
+          <Route path="/mis/:token"          element={<MISReview />} />
 
-        {/* Protected admin routes */}
-        <Route path="/repository" element={<ProtectedRoute><Repository /></ProtectedRoute>} />
-        <Route path="/managers"   element={<ProtectedRoute><ManagerEmails /></ProtectedRoute>} />
-        <Route path="/accounts"   element={<ProtectedRoute><AdminCreation /></ProtectedRoute>} />
-        <Route path="/dropdowns"  element={<ProtectedRoute><DropdownEdit /></ProtectedRoute>} />
-      </Routes>
-    </BrowserRouter>
+          {/* Protected admin routes */}
+          <Route path="/repository" element={<ProtectedRoute><Repository /></ProtectedRoute>} />
+          <Route path="/managers"   element={<ProtectedRoute><ManagerEmails /></ProtectedRoute>} />
+          <Route path="/accounts"   element={<ProtectedRoute><AdminCreation /></ProtectedRoute>} />
+          <Route path="/dropdowns"  element={<ProtectedRoute><DropdownEdit /></ProtectedRoute>} />
+        </Routes>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

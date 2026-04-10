@@ -7,7 +7,6 @@ import '../design/DropdownEdit.css';
 import Header from '../components/AdminHeader';
 import Footer from '../components/Footer';
 
-const API_BASE = '';
 
 type Category = 'application' | 'property' | 'department' | 'other';
 
@@ -51,7 +50,7 @@ export default function DropdownEdit() {
 
   const fetchItems = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/api/dropdowns/manage`, { withCredentials: true });
+      const res = await axios.get(`/api/dropdowns/manage`, { withCredentials: true });
       setItems(res.data.data ?? []);
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to load dropdown options');
@@ -188,7 +187,7 @@ export default function DropdownEdit() {
 
     try {
       await axios.post(
-        `${API_BASE}/api/dropdowns`,
+        `/api/dropdowns`,
         { category: newCategory, value },
         { withCredentials: true }
       );
@@ -219,7 +218,7 @@ export default function DropdownEdit() {
 
     try {
       await axios.put(
-        `${API_BASE}/api/dropdowns/${selectedItem.id}`,
+        `/api/dropdowns/${selectedItem.id}`,
         { category: editCategory, value },
         { withCredentials: true }
       );
@@ -236,7 +235,7 @@ export default function DropdownEdit() {
     if (!selectedItem) return;
 
     try {
-      await axios.delete(`${API_BASE}/api/dropdowns/${selectedItem.id}`, { withCredentials: true });
+      await axios.delete(`/api/dropdowns/${selectedItem.id}`, { withCredentials: true });
       toast.success('Dropdown option deleted');
       setShowDeleteModal(false);
       setSelectedItem(null);

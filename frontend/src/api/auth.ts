@@ -1,13 +1,11 @@
 import axios from 'axios';
 
-const API_BASE = '';
-const API = `${API_BASE}/api`;
+const API = '/api';
 
 export interface AuthData {
   username: string;
   password: string;
-}
-
+} 
 export const login = (data: AuthData) =>
   axios.post(`${API}/auth/login`, data, { withCredentials: true });
 

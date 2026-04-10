@@ -419,6 +419,64 @@ button.cancel-btn {
   color: #555;
 }
 
+/* DARK MODE - Form-specific surfaces and modals */
+:root[data-theme='dark'] .form-container,
+:root[data-theme='dark'] .card,
+:root[data-theme='dark'] .form-page,
+:root[data-theme='dark'] form {
+  background-color: var(--surface-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .assoc-info,
+:root[data-theme='dark'] .access-request,
+:root[data-theme='dark'] .req-entry {
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .assoc-info p,
+:root[data-theme='dark'] .assoc-info label,
+:root[data-theme='dark'] .application-req label,
+:root[data-theme='dark'] .other-req label,
+:root[data-theme='dark'] .remarks-row label,
+:root[data-theme='dark'] .form-email p,
+:root[data-theme='dark'] .form-email span {
+  color: var(--text-muted) !important;
+}
+
+:root[data-theme='dark'] .application-req,
+:root[data-theme='dark'] .other-req {
+  background-color: #1a2027 !important;
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .form-confirm-overlay {
+  background: rgba(6, 10, 14, 0.68) !important;
+}
+
+:root[data-theme='dark'] .form-confirm-modal {
+  background: var(--surface-bg) !important;
+  border-color: var(--line-color) !important;
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .form-confirm-modal h3,
+:root[data-theme='dark'] .form-confirm-modal p,
+:root[data-theme='dark'] .form-confirm-modal strong {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .form-confirm-modal button.cancel-btn {
+  background: #2a333b !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .form-confirm-modal button.cancel-btn:hover {
+  background: #323f49 !important;
+}
+
 button.cancel-btn:hover {
   background: transparent;
   color: #B2892E;

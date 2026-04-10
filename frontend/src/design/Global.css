@@ -38,6 +38,39 @@
     
 }
 
+:root {
+  --app-bg: #eeeeee;
+  --surface-bg: #f8f8f8;
+  --panel-bg: #ffffff;
+  --text-main: #2f2f2f;
+  --text-muted: #666666;
+  --line-color: rgba(184,150,62,0.25);
+  --input-bg: #ffffff;
+  --input-border: rgba(184,150,62,0.28);
+  --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.12);
+  --accent: #b8963e;
+}
+
+:root[data-theme='dark'] {
+  --app-bg: #14181c;
+  --surface-bg: #1c2228;
+  --panel-bg: #222a31;
+  --text-main: #e6ebf0;
+  --text-muted: #b6c0ca;
+  --line-color: rgba(184,150,62,0.45);
+  --input-bg: #12171c;
+  --input-border: rgba(184,150,62,0.4);
+  --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --accent: #d7b15a;
+}
+
+html,
+body,
+#root {
+  background: var(--app-bg);
+  color: var(--text-main);
+}
+
 .container{
     display: flex;
     justify-content: center;
@@ -46,6 +79,315 @@
     padding: 30px 20px;
     background-color: #eeeeee;
     display: flex;
+}
+
+.theme-toggle {
+  position: fixed;
+  right: 100px;
+  bottom: 18px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-color);
+  background: var(--surface-bg);
+  color: var(--text-main);
+  box-shadow: var(--shadow-soft);
+  font-size: 13px;
+  letter-spacing: 0.4px;
+}
+
+.theme-toggle:hover {
+  filter: brightness(1.05);
+}
+
+.theme-toggle-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.theme-toggle--header {
+  position: fixed;
+  right: 2px;
+  z-index: auto;
+  margin-right:20px;
+  width:80px;
+  min-width: 20px;
+  padding: 8px 12px;
+  justify-content: center;
+  box-shadow: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.theme-toggle--header .theme-toggle-label {
+  font-size: 12px;
+}
+
+.theme-toggle--header .theme-toggle-icon {
+  font-size: 14px;
+}
+
+:root[data-theme='dark'] .container,
+:root[data-theme='dark'] .al-page,
+:root[data-theme='dark'] .aa-page,
+:root[data-theme='dark'] .rp-page,
+:root[data-theme='dark'] .me-page,
+:root[data-theme='dark'] .de-page,
+:root[data-theme='dark'] .public-request-shell,
+:root[data-theme='dark'] .mis-main,
+:root[data-theme='dark'] .mgr-main,
+:root[data-theme='dark'] .form-container,
+:root[data-theme='dark'] .welcome-page,
+:root[data-theme='dark'] .form-page {
+  background: var(--app-bg) !important;
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .al-card,
+:root[data-theme='dark'] .card,
+:root[data-theme='dark'] .public-request-card,
+:root[data-theme='dark'] .public-status-card,
+:root[data-theme='dark'] .mis-container,
+:root[data-theme='dark'] .mgr-container,
+:root[data-theme='dark'] .aa-profile-card,
+:root[data-theme='dark'] .aa-create-card,
+:root[data-theme='dark'] .aa-table-card,
+:root[data-theme='dark'] .rp-toolbar,
+:root[data-theme='dark'] .rp-table-card,
+:root[data-theme='dark'] .rp-report-modal,
+:root[data-theme='dark'] .rp-modal,
+:root[data-theme='dark'] .rp-confirm-modal,
+:root[data-theme='dark'] .me-toolbar-card,
+:root[data-theme='dark'] .me-table-card,
+:root[data-theme='dark'] .me-modal,
+:root[data-theme='dark'] .me-confirm-modal,
+:root[data-theme='dark'] .de-card,
+:root[data-theme='dark'] .de-modal,
+:root[data-theme='dark'] .de-confirm-modal,
+:root[data-theme='dark'] .error-card,
+:root[data-theme='dark'] form {
+  background: var(--surface-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--line-color) !important;
+  box-shadow: var(--shadow-soft) !important;
+}
+
+:root[data-theme='dark'] input,
+:root[data-theme='dark'] select,
+:root[data-theme='dark'] textarea,
+:root[data-theme='dark'] .rp-search-wrapper,
+:root[data-theme='dark'] .me-search-wrapper,
+:root[data-theme='dark'] .de-select-trigger {
+  background: var(--input-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--input-border) !important;
+}
+
+:root[data-theme='dark'] input::placeholder,
+:root[data-theme='dark'] textarea::placeholder,
+:root[data-theme='dark'] .public-request-subtitle,
+:root[data-theme='dark'] .public-status-meta,
+:root[data-theme='dark'] .error-card p {
+  color: var(--text-muted) !important;
+}
+
+:root[data-theme='dark'] .rp-table th,
+:root[data-theme='dark'] .rp-table td,
+:root[data-theme='dark'] .me-table th,
+:root[data-theme='dark'] .me-table td,
+:root[data-theme='dark'] .aa-table th,
+:root[data-theme='dark'] .aa-table td,
+:root[data-theme='dark'] .de-list-item,
+:root[data-theme='dark'] .de-item-value,
+:root[data-theme='dark'] .mgr-info-grid label,
+:root[data-theme='dark'] .mis-info-grid label,
+:root[data-theme='dark'] .assoc-info label,
+:root[data-theme='dark'] .assoc-info p,
+:root[data-theme='dark'] .hdr-title,
+:root[data-theme='dark'] .hdr-sb-title,
+:root[data-theme='dark'] .hdr-sb-label,
+:root[data-theme='dark'] .hdr-sb-footer-text,
+:root[data-theme='dark'] footer {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .hdr-bar,
+:root[data-theme='dark'] .hdr-sidebar,
+:root[data-theme='dark'] footer {
+  background: var(--surface-bg) !important;
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] footer {
+  color: var(--text-muted) !important;
+  border-top-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .hdr-overlay.is-open,
+:root[data-theme='dark'] .hdr-confirm-overlay,
+:root[data-theme='dark'] .form-confirm-overlay,
+:root[data-theme='dark'] .aa-modal-overlay,
+:root[data-theme='dark'] .me-modal-overlay,
+:root[data-theme='dark'] .de-modal-overlay,
+:root[data-theme='dark'] .de-confirm-overlay,
+:root[data-theme='dark'] .mis-overlay,
+:root[data-theme='dark'] .confirm-overlay,
+:root[data-theme='dark'] .rp-modal-overlay,
+:root[data-theme='dark'] .rp-confirm-overlay,
+:root[data-theme='dark'] .rp-report-overlay {
+  background: rgba(6, 10, 14, 0.62) !important;
+}
+
+:root[data-theme='dark'] .hdr-confirm-modal,
+:root[data-theme='dark'] .form-confirm-modal,
+:root[data-theme='dark'] .aa-modal,
+:root[data-theme='dark'] .mis-modal,
+:root[data-theme='dark'] .confirm-modal,
+:root[data-theme='dark'] .de-modal,
+:root[data-theme='dark'] .de-confirm-modal,
+:root[data-theme='dark'] .rp-report-modal {
+  background: var(--surface-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .hdr-confirm-modal h3,
+:root[data-theme='dark'] .hdr-confirm-modal p,
+:root[data-theme='dark'] .form-confirm-modal h3,
+:root[data-theme='dark'] .form-confirm-modal p,
+:root[data-theme='dark'] .aa-modal h3,
+:root[data-theme='dark'] .aa-modal p,
+:root[data-theme='dark'] .mis-modal h3,
+:root[data-theme='dark'] .mis-modal p,
+:root[data-theme='dark'] .confirm-modal h3,
+:root[data-theme='dark'] .confirm-modal p,
+:root[data-theme='dark'] .de-confirm-modal h3,
+:root[data-theme='dark'] .de-confirm-modal p,
+:root[data-theme='dark'] .de-confirm-modal strong,
+:root[data-theme='dark'] .de-modal-title,
+:root[data-theme='dark'] .rp-report-head p,
+:root[data-theme='dark'] .rp-report-col-check span,
+:root[data-theme='dark'] .welcome-page p,
+:root[data-theme='dark'] .public-request-title,
+:root[data-theme='dark'] .public-request-kicker,
+:root[data-theme='dark'] .public-request-subtitle,
+:root[data-theme='dark'] .public-status-meta,
+:root[data-theme='dark'] .public-link-muted,
+:root[data-theme='dark'] .al-title,
+:root[data-theme='dark'] .al-subtitle,
+:root[data-theme='dark'] .al-field label,
+:root[data-theme='dark'] .al-field input,
+:root[data-theme='dark'] .me-search-input,
+:root[data-theme='dark'] .rp-search-input,
+:root[data-theme='dark'] .rp-dropdown-item,
+:root[data-theme='dark'] .rp-modal-title,
+:root[data-theme='dark'] .rp-modal-grid > div p,
+:root[data-theme='dark'] .rp-modal-table td,
+:root[data-theme='dark'] .rp-confirm-modal h3,
+:root[data-theme='dark'] .rp-confirm-modal p,
+:root[data-theme='dark'] .rp-confirm-modal strong,
+:root[data-theme='dark'] .me-dropdown-item,
+:root[data-theme='dark'] .me-modal-title,
+:root[data-theme='dark'] .me-label,
+:root[data-theme='dark'] .me-confirm-modal h3,
+:root[data-theme='dark'] .me-confirm-modal p,
+:root[data-theme='dark'] .me-confirm-modal strong,
+:root[data-theme='dark'] .de-dropdown-item,
+:root[data-theme='dark'] .de-label,
+:root[data-theme='dark'] .de-input,
+:root[data-theme='dark'] .mgr-id-tag,
+:root[data-theme='dark'] .mgr-request-tag,
+:root[data-theme='dark'] .mgr-title,
+:root[data-theme='dark'] .mis-title,
+:root[data-theme='dark'] .mis-app-row label,
+:root[data-theme='dark'] .mis-remarks-row label,
+:root[data-theme='dark'] .mis-other-row label,
+:root[data-theme='dark'] .mgr-app-row label,
+:root[data-theme='dark'] .mgr-remarks-row label,
+:root[data-theme='dark'] .mgr-other-row label,
+:root[data-theme='dark'] .mgr-decision-row label,
+:root[data-theme='dark'] .mis-approval-grid label,
+:root[data-theme='dark'] .assoc-info h3,
+:root[data-theme='dark'] .app-title,
+:root[data-theme='dark'] .welcome-page h2,
+:root[data-theme='dark'] .form-page h2,
+:root[data-theme='dark'] .aa-profile-field p,
+:root[data-theme='dark'] .hdr-confirm-no,
+:root[data-theme='dark'] .aa-modal-no,
+:root[data-theme='dark'] .rp-confirm-no,
+:root[data-theme='dark'] .me-cancel-btn,
+:root[data-theme='dark'] .me-confirm-cancel,
+:root[data-theme='dark'] .de-cancel-btn,
+:root[data-theme='dark'] .de-confirm-cancel {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .hdr-confirm-no,
+:root[data-theme='dark'] .form-confirm-modal .cancel-btn,
+:root[data-theme='dark'] .aa-modal-no,
+:root[data-theme='dark'] .rp-confirm-no,
+:root[data-theme='dark'] .me-cancel-btn,
+:root[data-theme='dark'] .me-confirm-cancel,
+:root[data-theme='dark'] .de-cancel-btn,
+:root[data-theme='dark'] .de-confirm-cancel,
+:root[data-theme='dark'] .rp-btn.secondary,
+:root[data-theme='dark'] .rp-report-close {
+  background: #2a333b !important;
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .hdr-confirm-no:hover,
+:root[data-theme='dark'] .form-confirm-modal .cancel-btn:hover,
+:root[data-theme='dark'] .aa-modal-no:hover,
+:root[data-theme='dark'] .rp-confirm-no:hover,
+:root[data-theme='dark'] .me-cancel-btn:hover,
+:root[data-theme='dark'] .me-confirm-cancel:hover,
+:root[data-theme='dark'] .de-cancel-btn:hover,
+:root[data-theme='dark'] .de-confirm-cancel:hover,
+:root[data-theme='dark'] .rp-btn.secondary:hover,
+:root[data-theme='dark'] .rp-report-close:hover {
+  background: #323f49 !important;
+}
+
+:root[data-theme='dark'] .aa-table thead tr,
+:root[data-theme='dark'] .me-table thead tr,
+:root[data-theme='dark'] .rp-table thead tr,
+:root[data-theme='dark'] .de-list-item,
+:root[data-theme='dark'] .de-dropdown-menu,
+:root[data-theme='dark'] .me-dropdown-menu,
+:root[data-theme='dark'] .rp-dropdown-menu,
+:root[data-theme='dark'] .rp-report-col-check,
+:root[data-theme='dark'] .mgr-id-tag,
+:root[data-theme='dark'] .mgr-request-tag,
+:root[data-theme='dark'] input[readonly],
+:root[data-theme='dark'] textarea[readonly] {
+  background: #1a2027 !important;
+  border-color: var(--line-color) !important;
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .rp-modal-grid > div strong,
+:root[data-theme='dark'] .rp-modal-sub,
+:root[data-theme='dark'] .rp-modal-table th {
+  color: var(--text-muted) !important;
+}
+
+:root[data-theme='dark'] .aa-table tbody tr:hover,
+:root[data-theme='dark'] .me-table tbody tr:hover,
+:root[data-theme='dark'] .rp-table tbody tr:hover,
+:root[data-theme='dark'] .de-dropdown-item:hover,
+:root[data-theme='dark'] .de-ellipsis:hover,
+:root[data-theme='dark'] .rp-filter-chip:hover,
+:root[data-theme='dark'] .hdr-sb-item:hover,
+:root[data-theme='dark'] .hdr-sb-item.is-active {
+  background: rgba(184,150,62,0.18) !important;
+}
+
+:root[data-theme='dark'] .fullscreen-loader {
+  background: rgba(18, 23, 29, 0.55) !important;
+  color: #f4f6f8 !important;
 }
 
 button {

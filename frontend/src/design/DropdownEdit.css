@@ -346,6 +346,31 @@
   color: #2f2f2f;
 }
 
+:root[data-theme='dark'] .de-list,
+:root[data-theme='dark'] .de-modal {
+  scrollbar-color: #5d6a78 #1a222a;
+  scrollbar-width: thin;
+}
+
+:root[data-theme='dark'] .de-list::-webkit-scrollbar-track,
+:root[data-theme='dark'] .de-modal::-webkit-scrollbar-track {
+  background: #1a222a;
+}
+
+
+:root[data-theme='dark'] .de-list::-webkit-scrollbar-thumb,
+:root[data-theme='dark'] .de-modal::-webkit-scrollbar-thumb {
+  background: #5d6a78;
+  border: 2px solid #1a222a;
+  background-clip: content-box;
+}
+
+:root[data-theme='dark'] .de-list::-webkit-scrollbar-thumb:hover,
+:root[data-theme='dark'] .de-modal::-webkit-scrollbar-thumb:hover {
+  background: #728397;
+  background-clip: content-box;
+}
+
 @media (max-width: 1024px) {
   .de-grid {
     grid-template-columns: 1fr;

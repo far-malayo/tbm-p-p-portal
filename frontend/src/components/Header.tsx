@@ -7,6 +7,7 @@ import repositoryvector from '../assets/repository.svg';
 import emailvector from '../assets/email.svg';
 import lockvector from '../assets/lock.svg';
 import { logout } from '../api/auth';
+import ThemeToggle from './ThemeToggle';
 
 const NAV_ITEMS = [
   {
@@ -355,21 +356,23 @@ const Header: React.FC<HeaderProps> = ({ activePage, isAdminMode = false }) => {
             <span className="hdr-rule" />
           </div>
 
-          {/* Burger shown only in admin mode; spacer keeps layout balanced otherwise */}
-          {isAdminMode ? (
-            <button
-              className={`hdr-burger${sidebarOpen ? ' is-open' : ''}`}
-              onClick={() => setSidebarOpen(prev => !prev)}
-              aria-label="Toggle navigation menu"
-              aria-expanded={sidebarOpen}
-            >
-              <span className="hdr-burger-line" />
-              <span className="hdr-burger-line" />
-              <span className="hdr-burger-line" />
-            </button>
-          ) : (
-            <div className="hdr-spacer" aria-hidden="true" />
-          )}
+          <div className="hdr-actions">
+            <ThemeToggle className="theme-toggle--header" />
+            {isAdminMode ? (
+              <button
+                className={`hdr-burger${sidebarOpen ? ' is-open' : ''}`}
+                onClick={() => setSidebarOpen(prev => !prev)}
+                aria-label="Toggle navigation menu"
+                aria-expanded={sidebarOpen}
+              >
+                <span className="hdr-burger-line" />
+                <span className="hdr-burger-line" />
+                <span className="hdr-burger-line" />
+              </button>
+            ) : (
+              <div className="hdr-spacer" aria-hidden="true" />
+            )}
+          </div>
         </header>
 
         {/* Overlay & sidebar — only rendered in admin mode */}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "../design/PublicRequest.css";
@@ -9,7 +9,6 @@ import Footer from "../components/Footer";
 import { useParams, useSearchParams } from "react-router-dom";
 import axios from "axios";
 
-const API_BASE = "";
 
 interface Application {
   application: string;
@@ -45,6 +44,7 @@ interface MISRequest {
   mis_name?: string;
   completed_at?: string;
   mis_remarks?: string;
+  expiresAt?: string | null;
 }
 
 type PageState = "loading" | "loaded" | "error";
@@ -64,6 +64,7 @@ export default function MISReview() {
 
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showPopup, setShowPopup]           = useState(false);
+  const alreadyCreatedToastShown            = useRef(false);
 
   // ── Fetch the MIS request ─────────────────────────────────────────────────
   useEffect(() => {
@@ -73,7 +74,7 @@ export default function MISReview() {
       return;
     }
 
-    axios.get(`${API_BASE}/api/requests/mis/${token}`)
+    axios.get(`/api/requests/mis/${token}`)
       .then(res => {
         const { adminList, ...requestData } = res.data;
         setRequest(requestData);
@@ -84,7 +85,7 @@ export default function MISReview() {
         setErrorMsg(err.response?.data?.error || err.message || "Unknown error");
         setPageState("error");
       });
-  }, [token]);
+  }, [token, fromAdmin]);
 
   // ── Auto-login when arriving from the repository ──────────────────────────
   // If ?fromAdmin=1 is present, the admin is already authenticated via session
@@ -92,7 +93,7 @@ export default function MISReview() {
   useEffect(() => {
     if (!fromAdmin) return;
 
-    axios.get(`${API_BASE}/api/auth/me`, { withCredentials: true })
+    axios.get(`/api/auth/me`, { withCredentials: true })
       .then(res => {
         setLoggedInAdmin(res.data);
         // authToken stays empty — the session cookie is used instead for /complete
@@ -103,6 +104,20 @@ export default function MISReview() {
         toast.info("Session expired. Please log in to continue.");
       });
   }, [fromAdmin]);
+
+  useEffect(() => {
+    if (
+      pageState !== "loaded" ||
+      !fromAdmin ||
+      request?.status !== "completed" ||
+      alreadyCreatedToastShown.current
+    ) {
+      return;
+    }
+
+    toast.info("Access has already been created for this request.");
+    alreadyCreatedToastShown.current = true;
+  }, [pageState, fromAdmin, request?.status]);
 
   const formatDate = (val?: string) => {
     if (!val) return "";
@@ -137,6 +152,12 @@ export default function MISReview() {
     return (
       <div className="public-request-shell">
         <Header isAdminMode={fromAdmin} />
+        <ToastContainer
+          position="top-right"
+          autoClose={3000}
+          hideProgressBar={true}
+          toastStyle={{ fontFamily: 'Josefin Sans, sans-serif' }}
+        />
         <main className="public-request-main">
           <div className="public-request-card admin-review-card">
             <div className="public-request-head">
@@ -175,6 +196,11 @@ export default function MISReview() {
                 <span>{request.mis_name ?? ""}</span>
                 <strong>Completion Date</strong>
                 <span>{formatDate(request.completed_at)}</span>
+                {request.expiresAt ? (
+                  <>
+                    
+                  </>
+                ) : null}
                 
               </div>
             </section>
@@ -244,7 +270,7 @@ export default function MISReview() {
                 <div className="mis-app-row">
                   <label>Application</label>
                   <input type="text" value={app.application} readOnly />
-                  <label>Property & Permission | Rights</label>
+                  <label>Property</label>
                   <input type="text" value={app.permission} readOnly />
                 </div>
                 <div className="mis-remarks-row">
@@ -384,7 +410,7 @@ function LoginModal({
     setLoading(true);
     try {
       const res = await axios.post(
-        `${API_BASE}/api/auth/login`,
+        `/api/auth/login`,
         { username, password },
         { withCredentials: true }
       );
@@ -485,7 +511,7 @@ function AccountCreationPopup({
     setLoading(true);
     try {
       await axios.post(
-        `${API_BASE}/api/requests/mis/${token}/complete`,
+        `/api/requests/mis/${token}/complete`,
         {
           misPersonnel: loggedInAdmin.id,
           remarks,
@@ -506,9 +532,16 @@ function AccountCreationPopup({
       toast.success("Request successfully completed");
       onComplete(remarks);
       onClose();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to complete request", err);
-      toast.error("Failed to complete request");
+      const statusCode = err?.response?.status;
+      const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
+
+      if (statusCode === 409 || /already|completed/i.test(serverMessage || "")) {
+        toast.info(serverMessage || "Access has already been created for this request.");
+      } else {
+        toast.error(serverMessage || "Failed to complete request");
+      }
     } finally {
       setLoading(false);
     }
@@ -526,7 +559,10 @@ function AccountCreationPopup({
 
         {applications.map((app, i) => (
           <div key={i}>
-            <p className="app-title">[{app.application.toUpperCase()}]</p>
+            <p className="app-title">
+              {app.application.toUpperCase()}
+              {app.permission ? ` - ${app.permission}` : " - Property not set"}
+            </p>
             <div className="mis-modal-row">
               <label className="me-label">Username</label>
               <input

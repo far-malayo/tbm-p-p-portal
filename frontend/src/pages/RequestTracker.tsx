@@ -6,7 +6,6 @@ import Footer from '../components/Footer';
 import '../design/Global.css';
 import '../design/PublicRequest.css';
 
-const API_BASE = '';
 
 type TrackerStatus = {
   requestId: string;
@@ -38,7 +37,7 @@ export default function RequestTracker() {
     setData(null);
 
     axios
-      .get(`${API_BASE}/api/requests/public/${requestToken}/status`, { signal: controller.signal })
+      .get(`/api/requests/public/${requestToken}/status`, { signal: controller.signal })
       .then((res) => {
         if (!isCurrent) return;
         setData(res.data);
@@ -111,7 +110,7 @@ export default function RequestTracker() {
 
               {data.status === 'completed' && data.detailsAvailable && data.expiresAt && (
                 <p>
-                  This tracker and the completed request details remain available for 7 days.
+                  This tracker and the completed request details remain available for 15 days.
                 </p>
               )}
 

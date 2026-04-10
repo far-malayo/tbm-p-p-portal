@@ -103,7 +103,6 @@ function normalizeValue(input) {
   return String(input || '').trim();
 }
 
-// Public endpoint used by the form page
 router.get('/', async (_req, res) => {
   try {
     await ensureDropdownTable();
@@ -126,7 +125,6 @@ router.get('/', async (_req, res) => {
   }
 });
 
-// All admin mutations and management reads require auth
 router.use(auth);
 
 // GET /api/dropdowns/manage

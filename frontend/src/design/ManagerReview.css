@@ -292,6 +292,8 @@ textarea {
   width: 500px;
   max-width: 90%;
   text-align: center;
+  justify-content: center;
+  align-items: center;
   border: 5px solid #B2892E;
 }
 

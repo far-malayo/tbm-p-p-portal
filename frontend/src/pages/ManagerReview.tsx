@@ -9,7 +9,6 @@ import Footer from "../components/Footer";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 
-const API_BASE = "";
 
 interface Application {
   application: string;
@@ -35,6 +34,7 @@ interface Request {
   status?: 'approved' | 'declined' | 'completed' | null;
   manager_comment?: string;
   approval_date: string;
+  reviewExpiresAt?: string | null;
 }
 
 export default function ManagerReview() {
@@ -63,7 +63,7 @@ export default function ManagerReview() {
     setRequest(null);
 
     axios
-      .get(`${API_BASE}/api/requests/request/${requestToken}`, { signal: controller.signal })
+      .get(`/api/requests/request/${requestToken}`, { signal: controller.signal })
       .then((res) => {
         if (!isCurrent) return;
         setRequest(res.data);
@@ -103,7 +103,7 @@ export default function ManagerReview() {
     setIsSubmitting(true);
 
     try {
-      await axios.post(`${API_BASE}/api/requests/request/${token}/decision`, {
+      await axios.post(`/api/requests/request/${token}/decision`, {
         approved,
         comment,
       });
@@ -190,6 +190,11 @@ export default function ManagerReview() {
               <p>
                 <strong>Manager remarks:</strong> <em>{request.manager_comment || "No remarks provided."}</em>
               </p>
+              {request.reviewExpiresAt && (
+                <p>
+                  
+                </p>
+              )}
             </div>
           </div>
         </main>

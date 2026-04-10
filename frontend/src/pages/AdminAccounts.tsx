@@ -7,7 +7,6 @@ import "../design/AdminAccounts.css";
 import Header from "../components/AdminHeader";
 import Footer from "../components/Footer";
 
-const API_BASE = "";
 
 /* ─── Types ────────────────────────────────────────────────── */
 interface AdminRecord {
@@ -101,7 +100,7 @@ export default function AdminAccounts() {
   /* ── Fetch current user ── */
   useEffect(() => {
     axios
-      .get<AdminRecord>(`${API_BASE}/api/auth/me`, { withCredentials: true })
+      .get<AdminRecord>(`/api/auth/me`, { withCredentials: true })
       .then(r => {
         setMe(r.data);
         setEditForm({
@@ -121,7 +120,7 @@ export default function AdminAccounts() {
     if (me?.role !== "superadmin") return;
     setListLoading(true);
     axios
-      .get<AdminRecord[]>(`${API_BASE}/api/admins`, { withCredentials: true })
+      .get<AdminRecord[]>(`/api/admins`, { withCredentials: true })
       .then(r => setAdmins(r.data))
       .catch(() => toast.error("Could not load admin list"))
       .finally(() => setListLoading(false));
@@ -191,7 +190,7 @@ export default function AdminAccounts() {
       if (editForm.password) payload.password = editForm.password;
 
       const { data } = await axios.put<{ admin: AdminRecord }>(
-        `${API_BASE}/api/admins/${me.id}`,
+        `/api/admins/${me.id}`,
         payload,
         { withCredentials: true }
       );
@@ -213,7 +212,7 @@ export default function AdminAccounts() {
     setCreating(true);
     try {
       await axios.post(
-        `${API_BASE}/api/admins`,
+        `/api/admins`,
         {
           name: createForm.name.trim(),
           email: createForm.email.trim(),
@@ -227,7 +226,7 @@ export default function AdminAccounts() {
       setCreateForm({ ...EMPTY_FORM });
       // Refresh list
       const { data } = await axios.get<AdminRecord[]>(
-        `${API_BASE}/api/admins`,
+        `/api/admins`,
         { withCredentials: true }
       );
       setAdmins(data);
@@ -256,7 +255,7 @@ export default function AdminAccounts() {
       };
       if (rowDraft.password) payload.password = rowDraft.password;
       const { data } = await axios.put<{ admin: AdminRecord }>(
-        `${API_BASE}/api/admins/${id}`,
+        `/api/admins/${id}`,
         payload,
         { withCredentials: true }
       );
@@ -275,7 +274,7 @@ export default function AdminAccounts() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      await axios.delete(`${API_BASE}/api/admins/${deleteTarget.id}`, { withCredentials: true });
+      await axios.delete(`/api/admins/${deleteTarget.id}`, { withCredentials: true });
       setAdmins(prev => prev.filter(a => a.id !== deleteTarget.id));
       toast.success(`Admin "${deleteTarget.name}" deleted`);
     } catch (err: any) {

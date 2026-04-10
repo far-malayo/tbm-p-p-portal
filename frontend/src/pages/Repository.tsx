@@ -10,8 +10,8 @@ import searchvector from "../assets/search.svg";
 import { ToastContainer, toast } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 import axios from "axios";
+import ExcelJS from "exceljs";
 
-const API_BASE = "";
 
 interface Application { application: string; permission: string; remarks: string; }
 interface Other       { type: string; remarks: string; }
@@ -19,6 +19,7 @@ interface Credential  { application: string; username: string; password: string;
 
 interface Request {
   id?: number;
+  request_id?: string;
   associate_name: string;
   department: string;
   position: string;
@@ -36,8 +37,70 @@ interface Request {
   credentials?: Credential[];
 }
 
+interface ReportRow {
+  id: number;
+  request_id: string;
+  associate_name: string;
+  department: string;
+  position: string;
+  manager: string;
+  manager_comment?: string;
+  status: string;
+  archived: boolean;
+  created_at: string;
+  approval_date?: string;
+  completed_at?: string;
+  mis_name?: string;
+  mis_remarks?: string;
+  application_properties: string[];
+  applications: string[];
+  properties: string[];
+  others: string[];
+  associate_remarks: string[];
+}
+
+interface ReportOptions {
+  departments: string[];
+  managers: string[];
+  misPersonnel: string[];
+  applications: string[];
+  properties: string[];
+  otherTypes: string[];
+  statuses: string[];
+}
+
+type ReportColumnKey =
+  | "request_id"
+  | "associate_name"
+  | "department"
+  | "position"
+  | "manager"
+  | "manager_comment"
+  | "mis_name"
+  | "mis_remarks"
+  | "associate_remarks"
+  | "applications"
+  | "others"
+  | "status"
+  | "created_at"
+  | "approval_date"
+  | "completed_at"
+  | "archived";
+
 type SortField = "associate_name" | "department" | "position" | "created_at" | "status";
 type SortOrder = "asc" | "desc";
+type ReportSortField =
+  | "created_at"
+  | "request_id"
+  | "associate_name"
+  | "department"
+  | "position"
+  | "manager"
+  | "mis_name"
+  | "status"
+  | "archived"
+  | "approval_date"
+  | "completed_at";
 
 export default function Repository() {
   const [requests, setRequests]         = useState<Request[]>([]);
@@ -51,15 +114,72 @@ export default function Repository() {
   const [showModal, setShowModal]             = useState(false);
   const [loadingDetail, setLoadingDetail]     = useState(false);
 
-  const [filterAccess, setFilterAccess]           = useState("");
-  const [filterDepartment, setFilterDepartment]   = useState("");
-  const [filterDate, setFilterDate]               = useState("");
+  const [filterAccess, setFilterAccess]           = useState<string[]>([]);
+  const [filterDepartment, setFilterDepartment]   = useState<string[]>([]);
+  const [filterDate, setFilterDate]               = useState<string[]>([]);
   const [filterArchived, setFilterArchived]       = useState(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(true);
 
   const [accessOptions, setAccessOptions]         = useState<string[]>([]);
   const [departmentOptions, setDepartmentOptions] = useState<string[]>([]);
   const [dateOptions, setDateOptions]             = useState<string[]>([]);
+
+  const [showReportBuilder, setShowReportBuilder] = useState(false);
+  const [reportRows, setReportRows]               = useState<ReportRow[]>([]);
+  const [reportLoading, setReportLoading]         = useState(false);
+
+  const [reportOptions, setReportOptions] = useState<ReportOptions>({
+    departments: [], managers: [], misPersonnel: [], applications: [], properties: [], otherTypes: [], statuses: [],
+  });
+
+  const [reportDepartments, setReportDepartments] = useState<string[]>([]);
+  const [reportManagers, setReportManagers]       = useState<string[]>([]);
+  const [reportMISPersonnel, setReportMISPersonnel] = useState<string[]>([]);
+  const [reportDateFrom, setReportDateFrom]     = useState("");
+  const [reportDateTo, setReportDateTo]         = useState("");
+  const [reportApplications, setReportApplications] = useState<string[]>([]);
+  const [reportProperties, setReportProperties]   = useState<string[]>([]);
+  const [reportOtherTypes, setReportOtherTypes]   = useState<string[]>([]);
+  const [reportRemarks, setReportRemarks]       = useState("");
+  const [reportStatuses, setReportStatuses]       = useState<string[]>([]);
+  const [reportArchived, setReportArchived]     = useState<"all" | "true" | "false">("false");
+  const [reportSortField, setReportSortField]   = useState<ReportSortField>("created_at");
+  const [reportSortOrder, setReportSortOrder]   = useState<SortOrder>("desc");
+
+  const reportSortFieldLabels: Record<ReportSortField, string> = {
+    created_at: "Date Submitted",
+    request_id: "Request ID",
+    associate_name: "Associate",
+    department: "Department",
+    position: "Position",
+    manager: "Manager",
+    mis_name: "MIS Personnel",
+    status: "Status",
+    archived: "Archived",
+    approval_date: "Approval Date",
+    completed_at: "Completed Date",
+  };
+
+  const reportSortOrderLabels: Record<SortOrder, string> = {
+    asc: "Ascending",
+    desc: "Descending",
+  };
+
+  const [selectedReportColumns, setSelectedReportColumns] = useState<ReportColumnKey[]>([
+    "request_id",
+    "associate_name",
+    "department",
+    "manager",
+    "manager_comment",
+    "applications",
+    "others",
+    "associate_remarks",
+    "status",
+    "archived",
+    "created_at",
+    "mis_name",
+    "mis_remarks",
+  ]);
 
   const [openDropdown, setOpenDropdown]         = useState<number | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
@@ -88,11 +208,13 @@ export default function Repository() {
   // ── Fetch list ─────────────────────────────────────────────
   const fetchRequests = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/api/requests/requests`, {
+      const res = await axios.get(`/api/requests/requests`, {
         params: {
           page: currentPage, limit: recordsPerPage,
           search, sortField, sortOrder,
-          filterAccess, filterDepartment, filterDate,
+          filterAccess: filterAccess.join(","),
+          filterDepartment: filterDepartment.join(","),
+          filterDate: filterDate.join(","),
           archived: filterArchived,
         },
         withCredentials: true,
@@ -107,7 +229,7 @@ export default function Repository() {
   // ── Fetch filter options ────────────────────────────────────
   const fetchFilterOptions = async () => {
     try {
-      const res = await axios.get(`${API_BASE}/api/requests/requests/filter-options`, {
+      const res = await axios.get(`/api/requests/requests/filter-options`, {
         withCredentials: true,
       });
       setAccessOptions(res.data.accessTypes);
@@ -118,10 +240,24 @@ export default function Repository() {
     }
   };
 
+  const fetchReportOptions = async () => {
+    try {
+      const res = await axios.get(`/api/requests/requests/report/options`, {
+        withCredentials: true,
+      });
+      setReportOptions(res.data);
+    } catch {
+      toast.error("Failed to load report filters");
+    }
+  };
+
   useEffect(() => { fetchRequests(); },
     [currentPage, search, sortField, sortOrder, filterAccess, filterDepartment, filterDate, filterArchived]);
 
-  useEffect(() => { fetchFilterOptions(); }, []);
+  useEffect(() => {
+    fetchFilterOptions();
+    fetchReportOptions();
+  }, []);
 
   useEffect(() => {
     if (openDropdown === null) return;
@@ -140,12 +276,43 @@ export default function Repository() {
     };
   }, [openDropdown]);
 
+  useEffect(() => {
+    if (!showReportBuilder) return;
+
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeAllReportDropdowns();
+        setShowReportBuilder(false);
+      }
+    };
+
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      const openDropdowns = Array.from(
+        document.querySelectorAll<HTMLDetailsElement>(".rp-report-modal .rp-multi-dropdown[open]")
+      );
+      if (!openDropdowns.length) return;
+
+      const clickedInsideOpenDropdown = openDropdowns.some((dropdown) => dropdown.contains(target));
+      if (!clickedInsideOpenDropdown) {
+        closeAllReportDropdowns();
+      }
+    };
+
+    window.addEventListener("keydown", onEscape);
+    window.addEventListener("mousedown", onMouseDown);
+    return () => {
+      window.removeEventListener("keydown", onEscape);
+      window.removeEventListener("mousedown", onMouseDown);
+    };
+  }, [showReportBuilder]);
+
   // ── View detail ─────────────────────────────────────────────
   const handleView = async (req: Request) => {
     setLoadingDetail(true);
     setShowModal(true);
     try {
-      const res = await axios.get(`${API_BASE}/api/requests/requests/${req.id}/details`, {
+      const res = await axios.get(`/api/requests/requests/${req.id}/details`, {
         withCredentials: true,
       });
       setSelectedRequest(res.data);
@@ -163,7 +330,7 @@ export default function Repository() {
     setGeneratingToken(true);
     try {
       const res = await axios.get(
-        `${API_BASE}/api/requests/requests/${selectedRequest.id}/mis-token`,
+        `/api/requests/requests/${selectedRequest.id}/mis-token`,
         { withCredentials: true }
       );
       const { token } = res.data;
@@ -182,7 +349,7 @@ export default function Repository() {
     const newArchived = !requestToArchive.archived;
     try {
       await axios.put(
-        `${API_BASE}/api/requests/requests/${requestToArchive.id}/archive`,
+        `/api/requests/requests/${requestToArchive.id}/archive`,
         { archived: newArchived },
         { withCredentials: true }
       );
@@ -200,7 +367,7 @@ export default function Repository() {
     if (!requestToDelete) return;
     try {
       await axios.delete(
-        `${API_BASE}/api/requests/requests/${requestToDelete.id}`,
+        `/api/requests/requests/${requestToDelete.id}`,
         { withCredentials: true }
       );
       toast.success("Request deleted successfully");
@@ -253,27 +420,37 @@ export default function Repository() {
     setOpenDropdown(req.id ?? null);
   };
 
-  const handleFilterChange = (setter: React.Dispatch<React.SetStateAction<string>>) =>
-    (e: React.ChangeEvent<HTMLSelectElement>) => { setter(e.target.value); setCurrentPage(1); };
-
   const clearSearch     = () => { setSearch(""); setCurrentPage(1); };
   const clearAllFilters = () => {
-    setSearch(""); setFilterAccess(""); setFilterDepartment("");
-    setFilterDate(""); setFilterArchived(false); setCurrentPage(1);
+    setSearch(""); setFilterAccess([]); setFilterDepartment([]);
+    setFilterDate([]); setFilterArchived(false); setCurrentPage(1);
+    closeOpenDropdowns(".rp-filters .rp-multi-dropdown[open]");
   };
   const clearFilter = (field: "access" | "department" | "date" | "archived") => {
-    if (field === "access")     setFilterAccess("");
-    if (field === "department") setFilterDepartment("");
-    if (field === "date")       setFilterDate("");
+    if (field === "access")     setFilterAccess([]);
+    if (field === "department") setFilterDepartment([]);
+    if (field === "date")       setFilterDate([]);
     if (field === "archived")   setFilterArchived(false);
+    setCurrentPage(1);
+  };
+
+  const toggleRepositoryFilterOption = (
+    value: string,
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    setter((prev) =>
+      prev.includes(value)
+        ? prev.filter((item) => item !== value)
+        : [...prev, value]
+    );
     setCurrentPage(1);
   };
 
   const activeFilters = [
     ...(search.trim()    ? [{ key: "search",     label: "Search",           value: search,           clearAction: clearSearch }]                     : []),
-    ...(filterAccess     ? [{ key: "access",      label: "Requested Access", value: filterAccess,     clearAction: () => clearFilter("access") }]     : []),
-    ...(filterDepartment ? [{ key: "department",  label: "Department",       value: filterDepartment, clearAction: () => clearFilter("department") }] : []),
-    ...(filterDate       ? [{ key: "date",        label: "Request Date",     value: filterDate,       clearAction: () => clearFilter("date") }]       : []),
+    ...(filterAccess.length     ? [{ key: "access",      label: "Requested Access", value: filterAccess.join(", "),     clearAction: () => clearFilter("access") }]     : []),
+    ...(filterDepartment.length ? [{ key: "department",  label: "Department",       value: filterDepartment.join(", "), clearAction: () => clearFilter("department") }] : []),
+    ...(filterDate.length       ? [{ key: "date",        label: "Request Date",     value: filterDate.join(", "),       clearAction: () => clearFilter("date") }]       : []),
     ...(filterArchived   ? [{ key: "archived",    label: "Status",           value: "Archived",       clearAction: () => clearFilter("archived") }]   : []),
   ];
 
@@ -284,7 +461,484 @@ export default function Repository() {
     />
   );
 
-  const hasFilters = !!(search || filterAccess || filterDepartment || filterDate || filterArchived);
+  const hasFilters = !!(search || filterAccess.length || filterDepartment.length || filterDate.length || filterArchived);
+
+  const reportColumns: { key: ReportColumnKey; label: string; getValue: (row: ReportRow) => string }[] = [
+    { key: "request_id", label: "Request ID", getValue: (row) => row.request_id || "-" },
+    { key: "associate_name", label: "Associate", getValue: (row) => row.associate_name || "-" },
+    { key: "department", label: "Department", getValue: (row) => row.department || "-" },
+    { key: "position", label: "Position", getValue: (row) => row.position || "-" },
+    { key: "manager", label: "Manager", getValue: (row) => row.manager || "-" },
+    { key: "manager_comment", label: "Manager Remarks", getValue: (row) => row.manager_comment || "-" },
+    { key: "mis_name", label: "MIS Personnel", getValue: (row) => row.mis_name || "Unassigned" },
+    { key: "mis_remarks", label: "MIS Remarks", getValue: (row) => row.mis_remarks || "-" },
+    {
+      key: "applications",
+      label: "Application / Property",
+      getValue: (row) => row.application_properties?.join(", ") || "-",
+    },
+    { key: "others", label: "Other Requests", getValue: (row) => row.others?.join(", ") || "-" },
+    { key: "associate_remarks", label: "Associate Remarks", getValue: (row) => row.associate_remarks?.join(", ") || "-" },
+    { key: "status", label: "Status", getValue: (row) => row.status || "-" },
+    { key: "created_at", label: "Date Submitted", getValue: (row) => formatDate(row.created_at) || "-" },
+    { key: "approval_date", label: "Approval Date", getValue: (row) => formatDate(row.approval_date) || "-" },
+    { key: "completed_at", label: "Completed Date", getValue: (row) => formatDate(row.completed_at) || "-" },
+    
+  ];
+
+  const selectedReportColumnDefs = reportColumns.filter((col) => selectedReportColumns.includes(col.key));
+
+  const activeReportFilters = [
+    reportDepartments.length ? `Department: ${reportDepartments.join(", ")}` : "",
+    reportManagers.length ? `Manager: ${reportManagers.join(", ")}` : "",
+    reportMISPersonnel.length
+      ? `MIS: ${reportMISPersonnel.map((value) => (value === "__unassigned__" ? "Unassigned" : value)).join(", ")}`
+      : "",
+    reportDateFrom ? `From: ${reportDateFrom}` : "",
+    reportDateTo ? `To: ${reportDateTo}` : "",
+    reportApplications.length ? `Applications: ${reportApplications.join(", ")}` : "",
+    reportProperties.length ? `Property: ${reportProperties.join(", ")}` : "",
+    reportOtherTypes.length ? `Other Request: ${reportOtherTypes.join(", ")}` : "",
+    reportRemarks ? `Remarks: ${reportRemarks}` : "",
+    reportStatuses.length ? `Status: ${reportStatuses.join(", ")}` : "",
+    reportArchived !== "all" ? `Archived: ${reportArchived === "true" ? "Yes" : "No"}` : "",
+    `Sort: ${reportSortFieldLabels[reportSortField]} (${reportSortOrderLabels[reportSortOrder]})`,
+  ].filter(Boolean);
+
+  const toggleReportColumn = (col: ReportColumnKey) => {
+    setSelectedReportColumns((prev) => {
+      if (prev.includes(col)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((k) => k !== col);
+      }
+      return [...prev, col];
+    });
+  };
+
+  const toggleReportApplication = (application: string) => {
+    setReportApplications((prev) =>
+      prev.includes(application)
+        ? prev.filter((item) => item !== application)
+        : [...prev, application]
+    );
+  };
+
+  const toggleReportFilterOption = (
+    value: string,
+    setter: React.Dispatch<React.SetStateAction<string[]>>
+  ) => {
+    setter((prev) =>
+      prev.includes(value)
+        ? prev.filter((item) => item !== value)
+        : [...prev, value]
+    );
+  };
+
+  const getMultiFilterLabel = (selected: string[], labelMap?: Record<string, string>) => {
+    if (!selected.length) return "All";
+    const names = selected.map((value) => labelMap?.[value] ?? value);
+    if (names.length === 1) return names[0];
+    return `${names.length} selected`;
+  };
+
+  const getArchivedFilterLabel = (value: "all" | "true" | "false") => {
+    if (value === "true") return "Archived";
+    if (value === "false") return "Not Archived";
+    return "All";
+  };
+
+  const closeOpenDropdowns = (selector: string) => {
+    document.querySelectorAll<HTMLDetailsElement>(selector).forEach((dropdown) => {
+      dropdown.removeAttribute("open");
+    });
+  };
+
+  const closeAllReportDropdowns = () => {
+    document
+      .querySelectorAll<HTMLDetailsElement>(".rp-report-modal .rp-multi-dropdown[open]")
+      .forEach((dropdown) => dropdown.removeAttribute("open"));
+  };
+
+  const getReportSortFieldLabel = (value: ReportSortField) => reportSortFieldLabels[value];
+  const getReportSortOrderLabel = (value: SortOrder) => reportSortOrderLabels[value];
+
+  const generateReport = async () => {
+    setReportLoading(true);
+    try {
+      const res = await axios.get(`/api/requests/requests/report`, {
+        params: {
+          department: reportDepartments.join(","),
+          manager: reportManagers.join(","),
+          misPersonnel: reportMISPersonnel.join(","),
+          dateFrom: reportDateFrom,
+          dateTo: reportDateTo,
+          application: reportApplications.join(","),
+          property: reportProperties.join(","),
+          otherType: reportOtherTypes.join(","),
+          remarks: reportRemarks,
+          status: reportStatuses.join(","),
+          archived: reportArchived,
+          sortField: reportSortField,
+          sortOrder: reportSortOrder,
+        },
+        withCredentials: true,
+      });
+
+      setReportRows(res.data.data ?? []);
+      toast.success("Report generated");
+    } catch {
+      toast.error("Failed to generate report");
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  const exportReportAsExcel = async () => {
+    if (!reportRows.length) {
+      toast.error("Generate report first");
+      return;
+    }
+
+    try {
+      const headers = ["No.", ...selectedReportColumnDefs.map((c) => c.label)];
+      const rows = reportRows.map((row, index) => [String(index + 1), ...selectedReportColumnDefs.map((col) => col.getValue(row))]);
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "TBM Access Authorization";
+      workbook.created = new Date();
+
+      const worksheet = workbook.addWorksheet("Access Report", {
+        views: [{ state: "frozen", ySplit: 5 }],
+      });
+
+      const columnCount = Math.max(headers.length, 1);
+      const gold = "FFB8963E";
+      const dark = "FF2F2F2F";
+      const soft = "FFF7F4EA";
+
+      const titleRow = worksheet.addRow(["TBM ACCESS AUTHORIZATION REPORT"]);
+      worksheet.mergeCells(1, 1, 1, columnCount);
+      titleRow.height = 30;
+      titleRow.font = { name: "Cambria", bold: true, size: 15, color: { argb: gold } };
+      titleRow.alignment = { horizontal: "center", vertical: "middle" };
+
+      const generatedRow = worksheet.addRow([`Generated: ${new Date().toLocaleString()}`]);
+      worksheet.mergeCells(2, 1, 2, columnCount);
+      generatedRow.font = { name: "Calibri", size: 11, color: { argb: dark } };
+      generatedRow.alignment = { horizontal: "left", vertical: "middle" };
+
+      const filterSummary = activeReportFilters.length ? activeReportFilters.join(" | ") : "No filters applied";
+      const filtersRow = worksheet.addRow([`Filters: ${filterSummary}`]);
+      worksheet.mergeCells(3, 1, 3, columnCount);
+      filtersRow.font = { name: "Calibri", size: 10, color: { argb: "FF6B6B6B" } };
+      filtersRow.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+
+      worksheet.addRow([]);
+
+      const headerRow = worksheet.addRow(headers);
+      headerRow.height = 22;
+      headerRow.eachCell((cell) => {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: gold } };
+        cell.font = { name: "Calibri", bold: true, size: 11, color: { argb: "FFFFFFFF" } };
+        cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+        cell.border = {
+          top: { style: "thin", color: { argb: "FFE7D7A6" } },
+          left: { style: "thin", color: { argb: "FFE7D7A6" } },
+          bottom: { style: "thin", color: { argb: "FFE7D7A6" } },
+          right: { style: "thin", color: { argb: "FFE7D7A6" } },
+        };
+      });
+
+      rows.forEach((rowData, index) => {
+        const row = worksheet.addRow(rowData);
+        row.height = 20;
+        row.eachCell((cell) => {
+          cell.font = { name: "Calibri", size: 10, color: { argb: dark } };
+          cell.alignment = { horizontal: "left", vertical: "top", wrapText: true };
+          cell.fill = {
+            type: "pattern",
+            pattern: "solid",
+            fgColor: { argb: index % 2 === 0 ? "FFFFFFFF" : soft },
+          };
+          cell.border = {
+            top: { style: "thin", color: { argb: "FFE9E1CB" } },
+            left: { style: "thin", color: { argb: "FFE9E1CB" } },
+            bottom: { style: "thin", color: { argb: "FFE9E1CB" } },
+            right: { style: "thin", color: { argb: "FFE9E1CB" } },
+          };
+        });
+      });
+
+      worksheet.getColumn(1).width = 8;
+      headers.forEach((header, index) => {
+        if (index === 0) return;
+        const longest = rows.reduce(
+          (max, row) => Math.max(max, String(row[index] ?? "").length),
+          header.length
+        );
+        worksheet.getColumn(index + 1).width = Math.min(Math.max(longest + 4, 14), 52);
+      });
+
+      worksheet.autoFilter = {
+        from: { row: 5, column: 1 },
+        to: { row: 5, column: columnCount },
+      };
+
+      const ts = new Date().toISOString().slice(0, 10);
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `access-report-${ts}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Failed to export styled Excel report");
+    }
+  };
+
+  const escapeHtml = (text: string) =>
+    text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const printReport = () => {
+    if (!reportRows.length) {
+      toast.error("Generate report first");
+      return;
+    }
+
+    const tableHead = ["No.", ...selectedReportColumnDefs.map((col) => col.label)]
+      .map((col) => `<th>${escapeHtml(col)}</th>`)
+      .join("");
+
+    const tableRows = reportRows
+      .map((row, index) =>
+        `<tr><td>${index + 1}</td>${selectedReportColumnDefs
+          .map((col) => `<td>${escapeHtml(col.getValue(row))}</td>`)
+          .join("")}</tr>`
+      )
+      .join("");
+
+    const filterPills = activeReportFilters.length
+      ? `<div class="report-filters">${activeReportFilters.map((f) => `<span>${escapeHtml(f)}</span>`).join("")}</div>`
+      : `<p class="report-sub">No filters applied</p>`;
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Access Authorization Request Report</title>
+  <style>
+    @page { size: A4 landscape; margin: 16mm; }
+    body { font-family: 'Josefin Sans', Arial, sans-serif; color: #2f2f2f; margin: 0; }
+    .report-wrap { width: 100%; }
+    .report-title { font-family: 'Cinzel', serif; letter-spacing: 3px; text-transform: uppercase; color: #967327; margin: 0 0 4px; }
+    .report-sub { margin: 0 0 12px; color: #8a8a8a; font-size: 12px; }
+    .report-filters { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .report-filters span { border: 1px solid rgba(184,150,62,0.35); color: #967327; border-radius: 999px; padding: 4px 9px; font-size: 11px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; background: rgba(184,150,62,0.08); color: #967327; letter-spacing: 1px; text-transform: uppercase; font-size: 10px; padding: 8px; border: 1px solid rgba(184,150,62,0.2); }
+    td { padding: 8px; border: 1px solid rgba(184,150,62,0.12); vertical-align: top; }
+    tr:nth-child(even) td { background: rgba(184,150,62,0.03); }
+  </style>
+</head>
+<body>
+  <div class="report-wrap">
+    <h1 class="report-title">Access Authorization Request Report</h1>
+    <p class="report-sub">Generated ${escapeHtml(new Date().toLocaleString())} | Total records: ${reportRows.length}</p>
+    ${filterPills}
+    <table>
+      <thead><tr>${tableHead}</tr></thead>
+      <tbody>${tableRows}</tbody>
+    </table>
+  </div>
+</body>
+</html>`;
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0";
+    printFrame.style.height = "0";
+    printFrame.style.border = "0";
+    printFrame.setAttribute("aria-hidden", "true");
+    document.body.appendChild(printFrame);
+
+    const cleanup = () => {
+      setTimeout(() => {
+        if (document.body.contains(printFrame)) {
+          document.body.removeChild(printFrame);
+        }
+      }, 1000);
+    };
+
+    const frameWindow = printFrame.contentWindow;
+    if (!frameWindow) {
+      cleanup();
+      toast.error("Unable to open print view");
+      return;
+    }
+
+    frameWindow.document.open();
+    frameWindow.document.write(html);
+    frameWindow.document.close();
+
+    setTimeout(() => {
+      const loadedWindow = printFrame.contentWindow;
+      if (!loadedWindow) {
+        cleanup();
+        return;
+      }
+
+      loadedWindow.onafterprint = cleanup;
+      loadedWindow.focus();
+      loadedWindow.print();
+    }, 250);
+  };
+
+  const printRequestDetails = () => {
+    if (!selectedRequest) {
+      toast.error("No request selected");
+      return;
+    }
+    const requestIdentifier = selectedRequest.request_id || (selectedRequest.id ? `#${selectedRequest.id}` : "-");
+
+    const detailRows: Array<[string, string | null]> = [
+      ["Request ID", requestIdentifier],
+      ["Associate Name", selectedRequest.associate_name || "-"],
+      ["Department", selectedRequest.department || "-"],
+      ["Position", selectedRequest.position || "-"],
+      ["Status", selectedRequest.status || "-"],
+      ["Archived", selectedRequest.archived ? "Yes" : "No"],
+      ["Date Submitted", formatDate(selectedRequest.created_at) || "-"],
+      ["Manager", selectedRequest.manager || "-"],
+      ["Manager Remarks", selectedRequest.manager_comment || "-"],
+      ["Manager Decision Date", formatDate(selectedRequest.approval_date) || "-"],
+      ["MIS Personnel", selectedRequest.mis_name || "-"],
+      ["Completed At", formatDate(selectedRequest.completed_at) || "-"],
+    ];
+
+    const detailRowsHtml = detailRows
+      .filter(([, value]) => value !== null)
+      .map(([label, value]) => `<tr><th>${escapeHtml(label)}</th><td>${escapeHtml(value || "-")}</td></tr>`)
+      .join("");
+
+    const applicationsRows = (selectedRequest.applications ?? []).length
+      ? (selectedRequest.applications ?? [])
+          .map(
+            (app) =>
+              `<tr><td>${escapeHtml(app.application || "-")}</td><td>${escapeHtml(app.permission || "-")}</td><td>${escapeHtml(app.remarks || "-")}</td></tr>`
+          )
+          .join("")
+      : `<tr><td colspan="3">No application requests</td></tr>`;
+
+    const otherRows = (selectedRequest.others ?? []).length
+      ? (selectedRequest.others ?? [])
+          .map(
+            (other) =>
+              `<tr><td>${escapeHtml(other.type || "-")}</td><td>${escapeHtml(other.remarks || "-")}</td></tr>`
+          )
+          .join("")
+      : `<tr><td colspan="2">No other requests</td></tr>`;
+
+    
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Access Authorization Request</title>
+  <style>
+    @page { size: A4 portrait; margin: 14mm; }
+    body { font-family: 'Josefin Sans', Arial, sans-serif; color: #2f2f2f; margin: 0; }
+    .wrap { width: 100%; }
+    .title { font-family: 'Cinzel', serif; letter-spacing: 2px; text-transform: uppercase; color: #967327; margin: 0 0 6px; }
+    .sub { margin: 0 0 14px; color: #8a8a8a; font-size: 12px; }
+    h3 { margin: 16px 0 8px; color: #967327; font-size: 14px; letter-spacing: 0.5px; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+    th, td { border: 1px solid rgba(184,150,62,0.2); padding: 8px; vertical-align: top; }
+    thead th { background: rgba(184,150,62,0.08); color: #967327; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; text-align: left; }
+    .meta th { width: 28%; background: rgba(184,150,62,0.05); color: #6f5322; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
+    .meta td { width: 72%; }
+    tbody tr:nth-child(even) td { background: rgba(184,150,62,0.03); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1 class="title">Access Authorization Request</h1>
+    <p class="sub">Generated ${escapeHtml(new Date().toLocaleString())}</p>
+
+    <h3>Request Information</h3>
+    <table class="meta">
+      <tbody>${detailRowsHtml}</tbody>
+    </table>
+
+    <h3>Applications</h3>
+    <table>
+      <thead><tr><th>Application</th><th>Property</th><th>Remarks</th></tr></thead>
+      <tbody>${applicationsRows}</tbody>
+    </table>
+
+    <h3>Other Requests</h3>
+    <table>
+      <thead><tr><th>Type</th><th>Remarks</th></tr></thead>
+      <tbody>${otherRows}</tbody>
+    </table>
+
+  </div>
+</body>
+</html>`;
+
+    const printFrame = document.createElement("iframe");
+    printFrame.style.position = "fixed";
+    printFrame.style.right = "0";
+    printFrame.style.bottom = "0";
+    printFrame.style.width = "0";
+    printFrame.style.height = "0";
+    printFrame.style.border = "0";
+    printFrame.setAttribute("aria-hidden", "true");
+    document.body.appendChild(printFrame);
+
+    const cleanup = () => {
+      setTimeout(() => {
+        if (document.body.contains(printFrame)) {
+          document.body.removeChild(printFrame);
+        }
+      }, 1000);
+    };
+
+    const frameWindow = printFrame.contentWindow;
+    if (!frameWindow) {
+      cleanup();
+      toast.error("Unable to open print view");
+      return;
+    }
+
+    frameWindow.document.open();
+    frameWindow.document.write(html);
+    frameWindow.document.close();
+
+    setTimeout(() => {
+      const loadedWindow = printFrame.contentWindow;
+      if (!loadedWindow) {
+        cleanup();
+        return;
+      }
+
+      loadedWindow.onafterprint = cleanup;
+      loadedWindow.focus();
+      loadedWindow.print();
+    }, 250);
+  };
 
   /* ──────────────── RENDER ──────────────── */
   return (
@@ -319,6 +973,9 @@ export default function Repository() {
               />
             </div>
             <div className="rp-toolbar-actions">
+              <button className="rp-btn" onClick={() => setShowReportBuilder(v => !v)}>
+                {showReportBuilder ? "Hide Reports" : "Create Report"}
+              </button>
               <button className="rp-btn secondary" onClick={clearSearch} disabled={!search}>
                 Clear Search
               </button>
@@ -346,36 +1003,103 @@ export default function Repository() {
             <div className="rp-filters">
               <div className="rp-filter-group">
                 <label>Requested Access</label>
-                <select className="rp-filter-select" value={filterAccess} onChange={handleFilterChange(setFilterAccess)}>
-                  <option value="">All</option>
-                  {accessOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                  <option value="Others">Others</option>
-                </select>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(filterAccess)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {accessOptions.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={filterAccess.includes(opt)}
+                          onChange={() => toggleRepositoryFilterOption(opt, setFilterAccess)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                    <label className="rp-multi-check-item">
+                      <input
+                        type="checkbox"
+                        checked={filterAccess.includes("Others")}
+                        onChange={() => toggleRepositoryFilterOption("Others", setFilterAccess)}
+                      />
+                      <span>Others</span>
+                    </label>
+                  </div>
+                </details>
               </div>
               <div className="rp-filter-group">
                 <label>Department</label>
-                <select className="rp-filter-select" value={filterDepartment} onChange={handleFilterChange(setFilterDepartment)}>
-                  <option value="">All</option>
-                  {departmentOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                </select>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(filterDepartment)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {departmentOptions.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={filterDepartment.includes(opt)}
+                          onChange={() => toggleRepositoryFilterOption(opt, setFilterDepartment)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
               </div>
               <div className="rp-filter-group">
                 <label>Request Date</label>
-                <select className="rp-filter-select" value={filterDate} onChange={handleFilterChange(setFilterDate)}>
-                  <option value="">All</option>
-                  {dateOptions.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                </select>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(filterDate)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {dateOptions.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={filterDate.includes(opt)}
+                          onChange={() => toggleRepositoryFilterOption(opt, setFilterDate)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
               </div>
               <div className="rp-filter-group">
                 <label>Status</label>
-                <select
-                  className="rp-filter-select"
-                  value={filterArchived ? "archived" : "active"}
-                  onChange={e => { setFilterArchived(e.target.value === "archived"); setCurrentPage(1); }}
-                >
-                  <option value="active">Active Requests</option>
-                  <option value="archived">Archived Requests</option>
-                </select>
+                <details className="rp-multi-dropdown rp-single-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {filterArchived ? "Archived Requests" : "Active Requests"}
+                  </summary>
+                  <div className="rp-single-option-list">
+                    <button
+                      type="button"
+                      className={`rp-single-option ${!filterArchived ? "active" : ""}`}
+                      onClick={() => {
+                        setFilterArchived(false);
+                        setCurrentPage(1);
+                        closeOpenDropdowns(".rp-filters .rp-single-dropdown[open]");
+                      }}
+                    >
+                      Active Requests
+                    </button>
+                    <button
+                      type="button"
+                      className={`rp-single-option ${filterArchived ? "active" : ""}`}
+                      onClick={() => {
+                        setFilterArchived(true);
+                        setCurrentPage(1);
+                        closeOpenDropdowns(".rp-filters .rp-single-dropdown[open]");
+                      }}
+                    >
+                      Archived Requests
+                    </button>
+                  </div>
+                </details>
               </div>
             </div>
           )}
@@ -455,6 +1179,337 @@ export default function Repository() {
           </div>
         </div>
       </main>
+
+      {showReportBuilder && (
+        <div className="rp-report-overlay" onClick={() => setShowReportBuilder(false)}>
+          <div className="rp-report-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="rp-report-head">
+              <div>
+                <h3>Report Builder</h3>
+                <p>Filter by any criteria, choose visible columns, then print or export to Excel.</p>
+              </div>
+              <button className="rp-report-close" onClick={() => setShowReportBuilder(false)}>
+                Close
+              </button>
+            </div>
+
+            <div className="rp-report-filters-grid">
+              <div className="rp-filter-group">
+                <label>Department</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(reportDepartments)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {reportOptions.departments.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={reportDepartments.includes(opt)}
+                          onChange={() => toggleReportFilterOption(opt, setReportDepartments)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Manager</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(reportManagers)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {reportOptions.managers.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={reportManagers.includes(opt)}
+                          onChange={() => toggleReportFilterOption(opt, setReportManagers)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>MIS Personnel</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(reportMISPersonnel, { __unassigned__: "Unassigned" })}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    <label className="rp-multi-check-item">
+                      <input
+                        type="checkbox"
+                        checked={reportMISPersonnel.includes("__unassigned__")}
+                        onChange={() => toggleReportFilterOption("__unassigned__", setReportMISPersonnel)}
+                      />
+                      <span>Unassigned</span>
+                    </label>
+                    {reportOptions.misPersonnel.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={reportMISPersonnel.includes(opt)}
+                          onChange={() => toggleReportFilterOption(opt, setReportMISPersonnel)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Application</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(reportApplications)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {reportOptions.applications.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={reportApplications.includes(opt)}
+                          onChange={() => toggleReportApplication(opt)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Property</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(reportProperties)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {reportOptions.properties.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={reportProperties.includes(opt)}
+                          onChange={() => toggleReportFilterOption(opt, setReportProperties)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Other Request</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(reportOtherTypes)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {reportOptions.otherTypes.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={reportOtherTypes.includes(opt)}
+                          onChange={() => toggleReportFilterOption(opt, setReportOtherTypes)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              
+              <div className="rp-filter-group">
+                <label>Status</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(reportStatuses)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {reportOptions.statuses.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={reportStatuses.includes(opt)}
+                          onChange={() => toggleReportFilterOption(opt, setReportStatuses)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Archived</label>
+                <details className="rp-multi-dropdown rp-single-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getArchivedFilterLabel(reportArchived)}
+                  </summary>
+                  <div className="rp-single-option-list">
+                    <button
+                      type="button"
+                      className={`rp-single-option ${reportArchived === "all" ? "active" : ""}`}
+                      onClick={() => {
+                        setReportArchived("all");
+                        closeAllReportDropdowns();
+                      }}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      className={`rp-single-option ${reportArchived === "false" ? "active" : ""}`}
+                      onClick={() => {
+                        setReportArchived("false");
+                        closeAllReportDropdowns();
+                      }}
+                    >
+                      Not Archived
+                    </button>
+                    <button
+                      type="button"
+                      className={`rp-single-option ${reportArchived === "true" ? "active" : ""}`}
+                      onClick={() => {
+                        setReportArchived("true");
+                        closeAllReportDropdowns();
+                      }}
+                    >
+                      Archived
+                    </button>
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Remarks Contains</label>
+                <input
+                  className="rp-filter-select"
+                  type="text"
+                  value={reportRemarks}
+                  onChange={(e) => setReportRemarks(e.target.value)}
+                  placeholder="Search remarks"
+                  maxLength={100}
+                />
+              </div>
+              <div className="rp-filter-group">
+                <label>Date From</label>
+                <input className="rp-filter-select" type="date" value={reportDateFrom} onChange={(e) => setReportDateFrom(e.target.value)} />
+              </div>
+              <div className="rp-filter-group">
+                <label>Date To</label>
+                <input className="rp-filter-select" type="date" value={reportDateTo} onChange={(e) => setReportDateTo(e.target.value)} />
+              </div>
+              <div className="rp-filter-group">
+                <label>Sort By</label>
+                <details className="rp-multi-dropdown rp-single-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getReportSortFieldLabel(reportSortField)}
+                  </summary>
+                  <div className="rp-single-option-list">
+                    {Object.entries(reportSortFieldLabels).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`rp-single-option ${reportSortField === value ? "active" : ""}`}
+                        onClick={() => {
+                          setReportSortField(value as ReportSortField);
+                          closeAllReportDropdowns();
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Order</label>
+                <details className="rp-multi-dropdown rp-single-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getReportSortOrderLabel(reportSortOrder)}
+                  </summary>
+                  <div className="rp-single-option-list">
+                    {([
+                      ["desc", "Descending"],
+                      ["asc", "Ascending"],
+                    ] as const).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`rp-single-option ${reportSortOrder === value ? "active" : ""}`}
+                        onClick={() => {
+                          setReportSortOrder(value);
+                          closeAllReportDropdowns();
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <div className="rp-report-columns">
+              {reportColumns.map((col) => (
+                <label key={col.key} className="rp-report-col-check">
+                  <input
+                    type="checkbox"
+                    checked={selectedReportColumns.includes(col.key)}
+                    onChange={() => toggleReportColumn(col.key)}
+                  />
+                  <span>{col.label}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="rp-report-actions">
+              <button className="rp-btn" onClick={generateReport} disabled={reportLoading}>
+                {reportLoading ? "Generating..." : "Generate Report"}
+              </button>
+              <button className="rp-btn secondary" onClick={exportReportAsExcel} disabled={!reportRows.length}>
+                Export Excel
+              </button>
+              <button className="rp-btn secondary" onClick={printReport} disabled={!reportRows.length}>
+                Print / Save PDF
+              </button>
+            </div>
+
+            {reportRows.length > 0 && (
+              <div className="rp-report-preview">
+                <div className="rp-report-preview-meta">
+                  <strong>Preview ({reportRows.length} rows)</strong>
+                </div>
+                <div className="rp-table-scroll">
+                  <table className="rp-table">
+                    <thead>
+                      <tr>
+                        <th>No.</th>
+                        {selectedReportColumnDefs.map((col) => (
+                          <th key={col.key}>{col.label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reportRows.map((row, index) => (
+                        <tr key={row.id}>
+                          <td>{index + 1}</td>
+                          {selectedReportColumnDefs.map((col) => (
+                            <td key={`${row.id}-${col.key}`}>{col.getValue(row)}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {openDropdown !== null && dropdownRequest && (
         <div
@@ -575,6 +1630,14 @@ export default function Repository() {
             ) : null}
 
             <div className="rp-modal-actions">
+              {selectedRequest && (
+                <button
+                  className="rp-modal-review"
+                  onClick={printRequestDetails}
+                >
+                  Print Details
+                </button>
+              )}
               {/* Review Request button — only for approved requests */}
               {selectedRequest?.status === "approved" && (
                 <button

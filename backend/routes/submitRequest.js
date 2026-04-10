@@ -6,7 +6,7 @@ const nodemailer = require('nodemailer');
 const jwt = require('jsonwebtoken');
 
 const transporter = nodemailer.createTransport({
-  host: 'mail.thebellevue.com',
+  host: "mail.thebellevue.com",
   port: 587,
   secure: false,
   auth: {
@@ -15,7 +15,7 @@ const transporter = nodemailer.createTransport({
   }
 });
 
-const FRONTEND_BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
+const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
 
 function buildStatusLink(requestPublicToken) {
   return `${FRONTEND_BASE_URL}/request-status/${requestPublicToken}`;
@@ -146,7 +146,7 @@ router.post('/', async (req, res) => {
                   Track Request Status
                 </a>
               </div>
-              <p>This tracker will remain available until the request is completed. After MIS completion, the request details will stay available for 7 days.</p>
+              <p>This tracker will remain available until the request is completed. After MIS completion, the request details will stay available for 15 days.</p>
               <p>Thank you,<br/>MIS Department</p>
             </div>
           `,
@@ -161,8 +161,7 @@ router.post('/', async (req, res) => {
       } else {
         const token = jwt.sign(
           { requestID, type: 'manager_review' },
-          process.env.JWT_SECRET,
-          { expiresIn: '7d' }
+          process.env.JWT_SECRET
         );
 
         const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;

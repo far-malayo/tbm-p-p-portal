@@ -6,7 +6,6 @@ import Footer from '../components/Footer';
 import '../design/Global.css';
 import '../design/PublicRequest.css';
 
-const API_BASE = '';
 
 interface Application { application: string; permission: string; remarks: string; }
 interface Other { type: string; remarks: string; }
@@ -55,7 +54,7 @@ export default function RequestDetails() {
     setData(null);
 
     axios
-      .get(`${API_BASE}/api/requests/public/${requestToken}/details`, { signal: controller.signal })
+      .get(`/api/requests/public/${requestToken}/details`, { signal: controller.signal })
       .then((res) => {
         if (!isCurrent) return;
         setData(res.data);
@@ -94,7 +93,7 @@ export default function RequestDetails() {
             <div className="public-error-card">
               <h2>Request Details Unavailable</h2>
               <p>{error}</p>
-              <p>The completed request details can only be viewed for 7 days after MIS completion.</p>
+              <p>The completed request details can only be viewed for 15 days after MIS completion.</p>
             </div>
           </div>
         ) : data ? (

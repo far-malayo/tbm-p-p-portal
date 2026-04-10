@@ -16,18 +16,20 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const FRONTEND_BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
-const REQUEST_EXPIRY_DAYS = 7;
+const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
+const REQUESTER_COMPLETED_EXPIRY_DAYS = 15;
+const MANAGER_REVIEWED_EXPIRY_DAYS = 30;
+const ADMIN_COMPLETED_EXPIRY_DAYS = 180;
 
-function getExpiryDate(completedAt) {
-  if (!completedAt) return null;
-  const expiry = new Date(completedAt);
-  expiry.setDate(expiry.getDate() + REQUEST_EXPIRY_DAYS);
+function getExpiryDate(baseDate, expiryDays) {
+  if (!baseDate) return null;
+  const expiry = new Date(baseDate);
+  expiry.setDate(expiry.getDate() + expiryDays);
   return expiry;
 }
 
-function isExpired(completedAt) {
-  const expiry = getExpiryDate(completedAt);
+function isExpired(baseDate, expiryDays) {
+  const expiry = getExpiryDate(baseDate, expiryDays);
   return !!expiry && Date.now() > expiry.getTime();
 }
 
@@ -170,7 +172,7 @@ function sendRequesterCompletionEmail({ request, applications, others, credentia
 
 
 
-        <p style="margin-top:20px;">The completed request details will remain available for 7 days from completion.</p>
+        <p style="margin-top:20px;">The completed request details will remain available for 15 days from completion.</p>
         <p>Thank you,<br/>MIS Department</p>
       </div>
     `,
@@ -189,18 +191,22 @@ router.get('/public/:token/status', async (req, res) => {
     }
 
     const { request } = payload;
-    if (request.status === 'completed' && isExpired(request.completed_at)) {
-      return res.status(410).json({ error: 'This request tracker has expired' });
+    if (request.status === 'completed' && isExpired(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)) {
+      return res.status(410).json({ error: 'This request tracker has expired (15 days after completion).' });
     }
 
-    const expiresAt = request.status === 'completed' ? getExpiryDate(request.completed_at) : null;
+    const expiresAt = request.status === 'completed'
+      ? getExpiryDate(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)
+      : null;
 
     res.json({
       requestId: request.request_id,
       status: request.status,
       completedAt: request.completed_at,
       expiresAt: expiresAt ? expiresAt.toISOString() : null,
-      detailsAvailable: request.status === 'completed' && !!request.completed_at && !isExpired(request.completed_at),
+      detailsAvailable: request.status === 'completed'
+        && !!request.completed_at
+        && !isExpired(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS),
     });
   } catch (err) {
     console.error(err);
@@ -224,8 +230,8 @@ router.get('/public/:token/details', async (req, res) => {
       return res.status(409).json({ error: 'Request details are only available after MIS completion' });
     }
 
-    if (isExpired(request.completed_at)) {
-      return res.status(410).json({ error: 'This completed request is no longer available' });
+    if (isExpired(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)) {
+      return res.status(410).json({ error: 'This completed request is no longer available (15-day limit).' });
     }
 
     res.json({
@@ -233,7 +239,7 @@ router.get('/public/:token/details', async (req, res) => {
       applications,
       others,
       credentials,
-      expiresAt: getExpiryDate(request.completed_at)?.toISOString() ?? null,
+      expiresAt: getExpiryDate(request.completed_at, REQUESTER_COMPLETED_EXPIRY_DAYS)?.toISOString() ?? null,
     });
   } catch (err) {
     console.error(err);
@@ -264,6 +270,17 @@ router.get('/request/:token', async (req, res) => {
     if (!requestResult.rows.length) return res.status(404).json({ error: 'Request not found' });
 
     const requestRow = requestResult.rows[0];
+    const reviewedStatuses = ['approved', 'declined', 'completed'];
+    const reviewedAt = requestRow.approval_date;
+
+    if (
+      reviewedStatuses.includes(requestRow.status)
+      && reviewedAt
+      && isExpired(reviewedAt, MANAGER_REVIEWED_EXPIRY_DAYS)
+    ) {
+      return res.status(410).json({ error: 'This manager review link has expired (30 days after review).' });
+    }
+
     const numericId = requestRow.id;
 
     const appResult = await pool.query(
@@ -275,7 +292,19 @@ router.get('/request/:token', async (req, res) => {
       [numericId]
     );
 
-    res.json({ ...requestRow, applications: appResult.rows, others: otherResult.rows });
+    const reviewExpiresAt = (
+      reviewedStatuses.includes(requestRow.status)
+      && reviewedAt
+    )
+      ? getExpiryDate(reviewedAt, MANAGER_REVIEWED_EXPIRY_DAYS)?.toISOString() ?? null
+      : null;
+
+    res.json({
+      ...requestRow,
+      applications: appResult.rows,
+      others: otherResult.rows,
+      reviewExpiresAt,
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
@@ -303,12 +332,20 @@ router.post('/request/:token/decision', async (req, res) => {
 
   try {
     const rowResult = await pool.query(
-      `SELECT id, associate_name FROM requests WHERE request_id = $1`,
+      `SELECT id, associate_name, status FROM requests WHERE request_id = $1`,
       [requestID]
     );
     if (!rowResult.rows.length) return res.status(404).json({ error: 'Request not found' });
 
-    const { id: numericId, associate_name: associateName } = rowResult.rows[0];
+    const {
+      id: numericId,
+      associate_name: associateName,
+      status: currentStatus,
+    } = rowResult.rows[0];
+
+    if (currentStatus !== 'pending') {
+      return res.status(409).json({ error: 'This request has already been reviewed.' });
+    }
 
     await pool.query(
       `UPDATE requests
@@ -323,8 +360,7 @@ router.post('/request/:token/decision', async (req, res) => {
         for (const admin of adminResult.rows) {
           const adminToken = jwt.sign(
             { requestID, adminId: admin.id },
-            process.env.JWT_SECRET,
-            { expiresIn: '7d' }
+            process.env.JWT_SECRET
           );
 
           await transporter.sendMail({
@@ -340,7 +376,7 @@ router.post('/request/:token/decision', async (req, res) => {
                 <p>Hi <b>${admin.name}</b>,</p>
                 <p>${associateName}'s request has <strong>been approved</strong> by the manager. Your action is now required.</p>
                 <div style="text-align:center;margin:30px 0;">
-                  <a href="${process.env.BASE_URL}/mis/${adminToken}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">Review Request</a>
+                  <a href="${FRONTEND_BASE_URL}/mis/${adminToken}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">Review Request</a>
                 </div>
                 <hr style="border:none;border-top:1px solid #ccc;margin:20px 0;">
                 <small>Request ID: ${requestID}</small>
@@ -392,6 +428,13 @@ router.get('/mis/:token', async (req, res) => {
     if (!requestResult.rows.length) return res.status(404).json({ error: 'Request not found' });
 
     const requestRow = requestResult.rows[0];
+    if (
+      requestRow.status === 'completed'
+      && isExpired(requestRow.completed_at, ADMIN_COMPLETED_EXPIRY_DAYS)
+    ) {
+      return res.status(410).json({ error: 'This MIS link has expired (6 months after completion).' });
+    }
+
     const numericId = requestRow.id;
 
     const appResult = await pool.query(
@@ -416,6 +459,9 @@ router.get('/mis/:token', async (req, res) => {
       others: otherResult.rows,
       credentials: credResult.rows,
       adminList: adminResult.rows,
+      expiresAt: requestRow.status === 'completed'
+        ? getExpiryDate(requestRow.completed_at, ADMIN_COMPLETED_EXPIRY_DAYS)?.toISOString() ?? null
+        : null,
     });
   } catch (err) {
     console.error(err);
@@ -446,7 +492,7 @@ router.post("/mis/:token/complete", async (req, res) => {
     await client.query('BEGIN');
 
     const rowResult = await client.query(
-      `SELECT id FROM requests WHERE request_id = $1`,
+      `SELECT id, status, completed_at FROM requests WHERE request_id = $1`,
       [requestID]
     );
     if (!rowResult.rows.length) {
@@ -454,7 +500,21 @@ router.post("/mis/:token/complete", async (req, res) => {
       return res.status(404).json({ error: "Request not found" });
     }
 
-    const numericId = rowResult.rows[0].id;
+    const {
+      id: numericId,
+      status: currentStatus,
+      completed_at: completedAt,
+    } = rowResult.rows[0];
+
+    if (currentStatus === 'completed') {
+      if (isExpired(completedAt, ADMIN_COMPLETED_EXPIRY_DAYS)) {
+        await client.query('ROLLBACK');
+        return res.status(410).json({ error: 'This completed request is already past the 6-month retention period.' });
+      }
+
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'This request has already been completed.' });
+    }
 
     for (const cred of credentials) {
       await client.query(
@@ -496,12 +556,26 @@ router.post("/mis/:token/complete", async (req, res) => {
 
 // GET /api/requests/requests
 router.get("/requests", auth, async (req, res) => {
+  const parseMultiValue = (rawValue) => {
+    const values = Array.isArray(rawValue)
+      ? rawValue
+      : rawValue
+        ? String(rawValue).split(",")
+        : [];
+
+    return values.map((value) => String(value).trim()).filter(Boolean);
+  };
+
   const {
     page = 1, limit = 10, search = "",
     sortField = "created_at", sortOrder = "desc",
     filterAccess = "", filterDepartment = "", filterDate = "",
     archived = "false",
   } = req.query;
+
+  const normalizedFilterAccess = parseMultiValue(filterAccess);
+  const normalizedFilterDepartment = parseMultiValue(filterDepartment);
+  const normalizedFilterDate = parseMultiValue(filterDate);
 
   const offset = (Number(page) - 1) * Number(limit);
   const isArchived = archived === "true" || archived === "1";
@@ -524,25 +598,32 @@ router.get("/requests", auth, async (req, res) => {
     paramIndex += 6;
   }
 
-  if (filterAccess) {
-    if (filterAccess === "Others") {
-      conditions.push(`r.id IN (SELECT request_id FROM other_requests)`);
-    } else {
-      conditions.push(`r.id IN (SELECT request_id FROM application_requests WHERE application = $${paramIndex})`);
-      params.push(filterAccess);
+  if (normalizedFilterAccess.length) {
+    const accessConditions = [];
+    const selectedAccessTypes = normalizedFilterAccess.filter((value) => value !== "Others");
+
+    if (selectedAccessTypes.length) {
+      accessConditions.push(`r.id IN (SELECT request_id FROM application_requests WHERE application = ANY($${paramIndex}))`);
+      params.push(selectedAccessTypes);
       paramIndex++;
     }
+
+    if (normalizedFilterAccess.includes("Others")) {
+      accessConditions.push(`r.id IN (SELECT request_id FROM other_requests)`);
+    }
+
+    conditions.push(`(${accessConditions.join(" OR ")})`);
   }
 
-  if (filterDepartment) {
-    conditions.push(`r.department = $${paramIndex}`);
-    params.push(filterDepartment);
+  if (normalizedFilterDepartment.length) {
+    conditions.push(`r.department = ANY($${paramIndex})`);
+    params.push(normalizedFilterDepartment);
     paramIndex++;
   }
 
-  if (filterDate) {
-    conditions.push(`TO_CHAR(r.created_at, 'YYYY-MM') = $${paramIndex}`);
-    params.push(filterDate);
+  if (normalizedFilterDate.length) {
+    conditions.push(`TO_CHAR(r.created_at, 'YYYY-MM') = ANY($${paramIndex})`);
+    params.push(normalizedFilterDate);
     paramIndex++;
   }
 
@@ -596,6 +677,256 @@ router.get("/requests/filter-options", auth, async (req, res) => {
       departments: deptResult.rows.map(r => r.department),
       dates: dateResult.rows.map(r => r.month),
     });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/requests/requests/report/options
+router.get("/requests/report/options", auth, async (req, res) => {
+  try {
+    const [departmentResult, managerResult, misResult, appResult, propertyResult, otherResult] = await Promise.all([
+      pool.query(`SELECT DISTINCT department FROM requests WHERE department IS NOT NULL AND department <> '' ORDER BY department`),
+      pool.query(`SELECT DISTINCT manager FROM requests WHERE manager IS NOT NULL AND manager <> '' ORDER BY manager`),
+      pool.query(
+        `SELECT DISTINCT a.name
+         FROM requests r
+         JOIN admins a ON a.id = r.mis_personnel
+         WHERE a.name IS NOT NULL AND a.name <> ''
+         ORDER BY a.name`
+      ),
+      pool.query(`SELECT DISTINCT application FROM application_requests WHERE application IS NOT NULL AND application <> '' ORDER BY application`),
+      pool.query(`SELECT DISTINCT permission FROM application_requests WHERE permission IS NOT NULL AND permission <> '' ORDER BY permission`),
+      pool.query(`SELECT DISTINCT type FROM other_requests WHERE type IS NOT NULL AND type <> '' ORDER BY type`),
+    ]);
+
+    res.json({
+      departments: departmentResult.rows.map((r) => r.department),
+      managers: managerResult.rows.map((r) => r.manager),
+      misPersonnel: misResult.rows.map((r) => r.name),
+      applications: appResult.rows.map((r) => r.application),
+      properties: propertyResult.rows.map((r) => r.permission),
+      otherTypes: otherResult.rows.map((r) => r.type),
+      statuses: ["pending", "approved", "declined", "completed"],
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/requests/requests/report
+router.get("/requests/report", auth, async (req, res) => {
+  const parseMultiValue = (rawValue) => {
+    const values = Array.isArray(rawValue)
+      ? rawValue
+      : rawValue
+      ? String(rawValue).split(",")
+      : [];
+
+    return values.map((value) => String(value).trim()).filter(Boolean);
+  };
+
+  const normalizedDepartments = parseMultiValue(req.query.department);
+  const normalizedManagers = parseMultiValue(req.query.manager);
+  const normalizedMISPersonnel = parseMultiValue(req.query.misPersonnel);
+  const normalizedApplications = parseMultiValue(req.query.application);
+  const normalizedProperties = parseMultiValue(req.query.property);
+  const normalizedOtherTypes = parseMultiValue(req.query.otherType);
+  const normalizedStatuses = parseMultiValue(req.query.status);
+
+  const {
+    dateFrom = "",
+    dateTo = "",
+    remarks = "",
+    archived = "all",
+    sortField = "created_at",
+    sortOrder = "desc",
+  } = req.query;
+
+  const conditions = [];
+  const params = [];
+  let paramIndex = 1;
+
+  if (archived === "true" || archived === "false") {
+    conditions.push(`r.archived = $${paramIndex}`);
+    params.push(archived === "true");
+    paramIndex++;
+  }
+
+  if (normalizedDepartments.length) {
+    conditions.push(`r.department = ANY($${paramIndex})`);
+    params.push(normalizedDepartments);
+    paramIndex++;
+  }
+
+  if (normalizedManagers.length) {
+    conditions.push(`r.manager = ANY($${paramIndex})`);
+    params.push(normalizedManagers);
+    paramIndex++;
+  }
+
+  if (normalizedMISPersonnel.length) {
+    const includeUnassigned = normalizedMISPersonnel.includes("__unassigned__");
+    const assignedValues = normalizedMISPersonnel.filter((value) => value !== "__unassigned__");
+
+    if (includeUnassigned && assignedValues.length) {
+      conditions.push(`(r.mis_personnel IS NULL OR a.name = ANY($${paramIndex}))`);
+      params.push(assignedValues);
+      paramIndex++;
+    } else if (includeUnassigned) {
+      conditions.push(`r.mis_personnel IS NULL`);
+    } else {
+      conditions.push(`a.name = ANY($${paramIndex})`);
+      params.push(assignedValues);
+      paramIndex++;
+    }
+  }
+
+  if (dateFrom) {
+    conditions.push(`r.created_at::date >= $${paramIndex}`);
+    params.push(dateFrom);
+    paramIndex++;
+  }
+
+  if (dateTo) {
+    conditions.push(`r.created_at::date <= $${paramIndex}`);
+    params.push(dateTo);
+    paramIndex++;
+  }
+
+  if (normalizedApplications.length) {
+    conditions.push(
+      `EXISTS (
+        SELECT 1 FROM application_requests arx
+        WHERE arx.request_id = r.id AND arx.application = ANY($${paramIndex})
+      )`
+    );
+    params.push(normalizedApplications);
+    paramIndex++;
+  }
+
+  if (normalizedProperties.length) {
+    conditions.push(
+      `EXISTS (
+        SELECT 1 FROM application_requests arx
+        WHERE arx.request_id = r.id AND arx.permission = ANY($${paramIndex})
+      )`
+    );
+    params.push(normalizedProperties);
+    paramIndex++;
+  }
+
+  if (normalizedOtherTypes.length) {
+    conditions.push(
+      `EXISTS (
+        SELECT 1 FROM other_requests orx
+        WHERE orx.request_id = r.id AND orx.type = ANY($${paramIndex})
+      )`
+    );
+    params.push(normalizedOtherTypes);
+    paramIndex++;
+  }
+
+  if (remarks) {
+    const remarkTokens = String(remarks)
+      .split(/[\s,]+/)
+      .map((token) => token.trim())
+      .filter(Boolean);
+
+    for (const token of remarkTokens) {
+      conditions.push(`(
+        r.manager_comment ILIKE $${paramIndex}
+        OR r.mis_remarks ILIKE $${paramIndex}
+        OR EXISTS (
+          SELECT 1 FROM application_requests arx
+          WHERE arx.request_id = r.id AND arx.remarks ILIKE $${paramIndex}
+        )
+        OR EXISTS (
+          SELECT 1 FROM other_requests orx
+          WHERE orx.request_id = r.id AND orx.remarks ILIKE $${paramIndex}
+        )
+      )`);
+      params.push(`%${token}%`);
+      paramIndex++;
+    }
+  }
+
+  if (normalizedStatuses.length) {
+    conditions.push(`r.status = ANY($${paramIndex})`);
+    params.push(normalizedStatuses);
+    paramIndex++;
+  }
+
+  const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+  const sortFieldMap = {
+    request_id: "r.request_id",
+    associate_name: "r.associate_name",
+    department: "r.department",
+    position: "r.position",
+    manager: "r.manager",
+    mis_name: "a.name",
+    status: "r.status",
+    archived: "r.archived",
+    created_at: "r.created_at",
+    approval_date: "r.approval_date",
+    completed_at: "r.completed_at",
+  };
+  const safeSortField = sortFieldMap[sortField] || "r.created_at";
+  const safeSortOrder = sortOrder === "asc" ? "ASC" : "DESC";
+
+  try {
+    const result = await pool.query(
+      `SELECT
+        r.id,
+        r.request_id,
+        r.associate_name,
+        r.department,
+        r.position,
+        r.manager,
+        r.manager_comment,
+        r.status,
+        r.archived,
+        r.created_at,
+        r.approval_date,
+        r.completed_at,
+        r.mis_remarks,
+        a.name AS mis_name,
+        COALESCE(
+          array_remove(
+            array_agg(
+              DISTINCT CASE
+                WHEN ar.application IS NULL THEN NULL
+                WHEN ar.permission IS NULL OR ar.permission = '' THEN ar.application
+                ELSE ar.application || ' (' || ar.permission || ')'
+              END
+            ),
+            NULL
+          ),
+          '{}'
+        ) AS application_properties,
+        COALESCE(array_remove(array_agg(DISTINCT ar.application), NULL), '{}') AS applications,
+        COALESCE(array_remove(array_agg(DISTINCT ar.permission), NULL), '{}') AS properties,
+        COALESCE(array_remove(array_agg(DISTINCT o.type), NULL), '{}') AS others,
+        COALESCE(
+          array_remove(array_agg(DISTINCT ar.remarks), NULL),
+          '{}'
+        ) || COALESCE(
+          array_remove(array_agg(DISTINCT o.remarks), NULL),
+          '{}'
+        ) AS associate_remarks
+      FROM requests r
+      LEFT JOIN admins a ON a.id = r.mis_personnel
+      LEFT JOIN application_requests ar ON ar.request_id = r.id
+      LEFT JOIN other_requests o ON o.request_id = r.id
+      ${whereClause}
+      GROUP BY r.id, a.name, r.manager_comment, r.mis_remarks
+      ORDER BY ${safeSortField} ${safeSortOrder}, r.id DESC`,
+      params
+    );
+
+    res.json({ data: result.rows });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
@@ -702,8 +1033,7 @@ router.get("/requests/:id/mis-token", auth, async (req, res) => {
 
     const token = jwt.sign(
       { requestID },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
+      process.env.JWT_SECRET
     );
 
     res.json({ token });
