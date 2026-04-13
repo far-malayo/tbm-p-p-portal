@@ -1,0 +1,463 @@
+/* Manual Admin Input Page Styles */
+
+/* Reuse form styles and extend with manual input specific styles */
+
+.applications-section,
+.other-requests-section,
+.options-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid #e0d5c5;
+}
+
+.applications-section h3,
+.other-requests-section h3,
+.options-section h3 {
+  font-size: 18px;
+  color: #B2892E;
+  font-family: 'Cinzel', serif;
+  font-weight: bold;
+  text-align: left;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #B2892E;
+  width: fit-content;
+  margin: 0;
+}
+
+.application-item,
+.other-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background-color: #fafafa;
+  border: 1px solid #e8e0d0;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.application-item label,
+.other-item label {
+  font-size: 13px;
+  color: #444;
+  font-family: 'Josefin Sans', sans-serif;
+  font-weight: 600;
+}
+
+.application-item select,
+.application-item input,
+.application-item textarea,
+.other-item select,
+.other-item input,
+.other-item textarea {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 14px;
+  font-family: 'Josefin Sans', sans-serif;
+  background-color: #fff;
+  transition: border-color 0.2s ease;
+}
+
+.application-item select:focus,
+.application-item input:focus,
+.application-item textarea:focus,
+.other-item select:focus,
+.other-item input:focus,
+.other-item textarea:focus {
+  outline: none;
+  border-color: #B2892E;
+  box-shadow: 0 0 0 2px rgba(178, 137, 46, 0.15);
+}
+
+.add-btn {
+  padding: 10px 16px;
+  font-size: 13px;
+  background-color: #d4a94a;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Josefin Sans', sans-serif;
+  width: fit-content;
+  transition: background-color 0.2s ease;
+}
+
+.add-btn:hover {
+  background-color: #B2892E;
+}
+
+.add-btn:active {
+  transform: scale(0.98);
+}
+
+.remove-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  background-color: #c0392b;
+  color: #f8f8f8;
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Josefin Sans', sans-serif;
+  width: fit-content;
+  transition: background-color 0.2s ease;
+}
+
+.remove-btn:hover {
+  background-color: #75231a;
+  color: white;
+}
+
+.remove-btn:active {
+  transform: scale(0.98);
+}
+
+/* Options Section - Checkbox Styles */
+
+.options-section {
+  border-bottom: none;
+}
+
+.checkbox-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.checkbox-group label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #333;
+  font-family: 'Josefin Sans', sans-serif;
+  font-weight: normal;
+  margin: 0;
+}
+
+.checkbox-group input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #B2892E;
+  border: 1px solid #ccc;
+  border-radius: 3px;
+}
+
+.checkbox-group input[type="checkbox"]:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(178, 137, 46, 0.15);
+}
+
+.checkbox-group span {
+  cursor: pointer;
+}
+
+/* Remarks Input */
+
+.remarks-input {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background-color: #fafafa;
+  border: 1px solid #e8e0d0;
+  border-radius: 6px;
+  margin-top: 8px;
+  margin-bottom: 12px;
+}
+
+.remarks-input label {
+  font-size: 13px;
+  color: #444;
+  font-family: 'Josefin Sans', sans-serif;
+  font-weight: 600;
+  margin: 0;
+}
+
+.remarks-input textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 14px;
+  font-family: 'Josefin Sans', sans-serif;
+  background-color: #fff;
+  resize: vertical;
+  min-height: 60px;
+  transition: border-color 0.2s ease;
+}
+
+.remarks-input textarea:focus {
+  outline: none;
+  border-color: #B2892E;
+  box-shadow: 0 0 0 2px rgba(178, 137, 46, 0.15);
+}
+
+/* Credentials Section */
+
+.credentials-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid #e0d5c5;
+}
+
+.credentials-section h3 {
+  font-size: 18px;
+  color: #B2892E;
+  font-family: 'Cinzel', serif;
+  font-weight: bold;
+  text-align: left;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #B2892E;
+  width: fit-content;
+  margin: 0;
+}
+
+.credential-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background-color: #fafafa;
+  border: 1px solid #e8e0d0;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.credential-item label {
+  font-size: 13px;
+  color: #444;
+  font-family: 'Josefin Sans', sans-serif;
+  font-weight: 600;
+}
+
+.credential-item select,
+.credential-item input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  font-size: 14px;
+  font-family: 'Josefin Sans', sans-serif;
+  background-color: #fff;
+  transition: border-color 0.2s ease;
+}
+
+.credential-item select:focus,
+.credential-item input:focus {
+  outline: none;
+  border-color: #B2892E;
+  box-shadow: 0 0 0 2px rgba(178, 137, 46, 0.15);
+}
+
+:root[data-theme='dark'] .applications-section,
+:root[data-theme='dark'] .other-requests-section,
+:root[data-theme='dark'] .options-section,
+:root[data-theme='dark'] .application-item,
+:root[data-theme='dark'] .other-item,
+:root[data-theme='dark'] .remarks-input {
+  background: var(--surface-bg) !important;
+  border-color: var(--line-color) !important;
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .application-item label,
+:root[data-theme='dark'] .other-item label,
+:root[data-theme='dark'] .remarks-input label,
+:root[data-theme='dark'] .application-item,
+:root[data-theme='dark'] .other-item,
+:root[data-theme='dark'] .remarks-input,
+:root[data-theme='dark'] .checkbox-group label {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .applications-section,
+:root[data-theme='dark'] .other-requests-section,
+:root[data-theme='dark'] .options-section {
+  border-bottom-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .application-item select,
+:root[data-theme='dark'] .application-item input,
+:root[data-theme='dark'] .application-item textarea,
+:root[data-theme='dark'] .other-item select,
+:root[data-theme='dark'] .other-item input,
+:root[data-theme='dark'] .other-item textarea,
+:root[data-theme='dark'] .remarks-input textarea {
+  background: var(--input-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--input-border) !important;
+}
+
+/* Form Actions */
+
+.form-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 24px;
+  gap: 12px;
+}
+
+.submit-btn {
+  padding: 12px 36px;
+  font-size: 15px;
+  background-color: #B2892E;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Josefin Sans', sans-serif;
+  letter-spacing: 0.5px;
+  transition: background-color 0.2s ease;
+}
+
+.submit-btn:hover:not(:disabled) {
+  background-color: #8a6a20;
+}
+
+.submit-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.submit-btn:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* Modal Overlays */
+
+.confirm-modal-overlay,
+.success-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.confirm-modal-content,
+.success-modal-content {
+  background: #f5f5f5;
+  width: 500px;
+  max-width: 90%;
+  padding: 40px;
+  border-radius: 10px;
+  border: 3px solid #c49a3a;
+  text-align: center;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+}
+
+.confirm-modal-content h2,
+.success-modal-content h2 {
+  color: #c49a3a;
+  margin-bottom: 15px;
+  letter-spacing: 1px;
+  font-family: 'Cinzel', serif;
+}
+
+.confirm-modal-content p,
+.success-modal-content p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 12px;
+  color: #333;
+}
+
+.modal-buttons {
+  margin-top: 24px;
+  display: flex;
+  justify-content: space-around;
+  gap: 12px;
+}
+
+.modal-buttons button {
+  padding: 10px 24px;
+  font-size: 14px;
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'Josefin Sans', sans-serif;
+  transition: background-color 0.2s ease;
+}
+
+.modal-buttons button.confirm {
+  background-color: #B2892E;
+  color: white;
+}
+
+.modal-buttons button.confirm:hover:not(:disabled) {
+  background-color: #8a6a20;
+}
+
+.modal-buttons button.confirm:disabled {
+  background-color: #ccc;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.modal-buttons button.cancel {
+  background-color: #e0e0e0;
+  color: #333;
+  border: 1px solid #ccc;
+}
+
+.modal-buttons button.cancel:hover {
+  background-color: #d0d0d0;
+}
+
+/* Responsive Design */
+
+@media (max-width: 768px) {
+  .assoc-info {
+    grid-template-columns: 1fr;
+  }
+
+  .assoc-info label {
+    text-align: left;
+  }
+
+  form {
+    max-width: 100%;
+    padding: 15px;
+  }
+
+  .card {
+    width: 95%;
+  }
+
+  .modal-buttons {
+    flex-direction: column;
+  }
+
+  .modal-buttons button {
+    width: 100%;
+  }
+
+  .confirm-modal-content,
+  .success-modal-content {
+    width: 90%;
+    padding: 30px 20px;
+  }
+}

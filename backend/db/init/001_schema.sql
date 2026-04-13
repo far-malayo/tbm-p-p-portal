@@ -119,3 +119,10 @@ ALTER TABLE requests
 
 ALTER TABLE application_credentials
 	ADD COLUMN IF NOT EXISTS password_encrypted TEXT;
+
+ALTER TABLE requests
+	ADD COLUMN IF NOT EXISTS input_source TEXT NOT NULL DEFAULT 'form'
+	CHECK (input_source IN ('form', 'manual'));
+
+ALTER TABLE requests
+	ADD COLUMN IF NOT EXISTS credentials_done BOOLEAN NOT NULL DEFAULT FALSE;

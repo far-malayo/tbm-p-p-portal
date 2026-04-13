@@ -1,0 +1,271 @@
+require('dotenv').config();
+const express = require('express');
+const router = express.Router();
+const pool = require('../db');
+const auth = require('../middleware/auth');
+const nodemailer = require('nodemailer');
+const jwt = require('jsonwebtoken');
+
+const transporter = nodemailer.createTransport({
+  host: "mail.thebellevue.com",
+  port: 587,
+  secure: false,
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS,
+  },
+});
+
+const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
+
+function buildStatusLink(requestPublicToken) {
+  return `${FRONTEND_BASE_URL}/request-status/${requestPublicToken}`;
+}
+
+// POST - Create a manual input record
+router.post('/', auth, async (req, res) => {
+  const {
+    associateName,
+    associateEmail,
+    department,
+    position,
+    dateHired,
+    managerName,
+    managerEmail,
+    applications,
+    others,
+    credentials,
+    credentialsDone,
+    approvalStatus,
+    dateSubmitted,
+    dateApprovedByManager,
+    dateAccessCreated,
+    managerComment,
+    misRemarks,
+    misPerson,
+  } = req.body;
+
+  const normalizedAssociateEmail = typeof associateEmail === 'string' ? associateEmail.trim() : '';
+  const normalizedManagerEmail = typeof managerEmail === 'string' ? managerEmail.trim() : '';
+
+  // Validate required fields
+  if (!associateName || !department || !position || !dateHired || !managerName) {
+    return res.status(400).json({
+      message: 'Missing required fields: associateName, department, position, dateHired, managerName',
+    });
+  }
+
+  const year = new Date().getFullYear();
+
+  const deptCodeMap = {
+    "Front Office":    "FO",
+    "Housekeeping":    "HK",
+    "Security":        "SEC",
+    "Human Resources": "HR",
+    "Reservations":    "RES",
+    "Executive Office":"EO",
+    "Room Sales":      "RS",
+    "Event Sales":     "ES",
+    "Engineering":     "ENG",
+    "F&B Service":     "FBS",
+    "F&B Kitchen":     "FBK",
+    "Qsina":           "QS",
+    "Phoenix Court":   "PC",
+    "IRD":             "IRD",
+    "Poolside":        "PS",
+    "JSG":             "JSG",
+    "Vuebar":          "VB",
+    "Banquet":         "BAN",
+    "Bellesoft":       "BEL",
+    "Marcomm":         "MAR",
+    "Finance":         "FIN",
+    "RPJ Audit":       "RPJ",
+    "Purchasing":      "PUR",
+    "MIS":             "MIS",
+  };
+
+  const deptCode = deptCodeMap[department] || "XX";
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Generate request ID based on year and department
+    const seqResult = await client.query(
+      `SELECT COUNT(*) AS count
+       FROM requests
+       WHERE department = $1
+         AND EXTRACT(YEAR FROM created_at) = $2`,
+      [department, year]
+    );
+
+    const seqNum = String(Number(seqResult.rows[0].count) + 1).padStart(3, '0');
+    const requestID = `${year}-${deptCode}-${seqNum}`;
+
+    // Insert the main request record
+    const insertResult = await client.query(
+      `INSERT INTO requests
+         (request_id, associate_name, department, position, date_hired, manager,
+         requester_email, status, input_source, credentials_done, mis_personnel, created_at,
+         approval_date, manager_comment, mis_remarks, completed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       RETURNING id, request_public_token`,
+      [
+        requestID,
+        associateName,
+        department,
+        position,
+        dateHired,
+        managerName,
+        normalizedAssociateEmail || null,
+        approvalStatus || 'pending',
+        'manual',
+        credentialsDone || false,
+        misPerson ? parseInt(misPerson) : req.user.id,
+        dateSubmitted || new Date().toISOString(),
+        approvalStatus === 'approved' ? dateApprovedByManager : null,
+        managerComment || null,
+        misRemarks || null,
+        credentialsDone ? (dateAccessCreated || null) : null,
+      ]
+    );
+
+    const parentId = insertResult.rows[0].id;
+    const requestPublicToken = insertResult.rows[0].request_public_token;
+    const emailJobs = [];
+
+    // Insert applications if any
+    const appInserts = (applications || [])
+      .filter(a => a.application)
+      .map(a =>
+        client.query(
+          `INSERT INTO application_requests (request_id, application, permission, remarks)
+           VALUES ($1, $2, $3, $4)`,
+          [parentId, a.application, a.property || a.permission || null, a.remarks]
+        )
+      );
+
+    // Insert other requests if any
+    const otherInserts = (others || [])
+      .filter(o => o.type)
+      .map(o =>
+        client.query(
+          `INSERT INTO other_requests (request_id, type, remarks)
+           VALUES ($1, $2, $3)`,
+          [parentId, o.type, o.remarks]
+        )
+      );
+
+    // Insert credentials if any
+    const credentialInserts = (credentials || [])
+      .filter(c => c.application && c.username)
+      .map(c =>
+        client.query(
+          `INSERT INTO application_credentials (request_id, application, username, password)
+           VALUES ($1, $2, $3, $4)`,
+          [parentId, c.application, c.username, c.password || null]
+        )
+      );
+
+    await Promise.all([...appInserts, ...otherInserts, ...credentialInserts]);
+
+    const statusLink = buildStatusLink(requestPublicToken);
+
+    if (normalizedAssociateEmail) {
+      emailJobs.push(
+        transporter.sendMail({
+          from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
+          to: normalizedAssociateEmail,
+          subject: `Request Submitted Successfully (Ref: ${requestID})`,
+          html: `
+            <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
+              <div style="text-align:center;margin-bottom:20px;">
+                <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+              </div>
+              <h2 style="text-align:center;color:#333;">Request Submitted</h2>
+              <p>Hello <b>${associateName}</b>,</p>
+              <p>Your access authorization request has been submitted successfully.</p>
+              <p><strong>Request ID:</strong> ${requestID}</p>
+              <div style="text-align:center;margin:30px 0;">
+                <a href="${statusLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
+                  Track Request Status
+                </a>
+              </div>
+              <p>Thank you,<br/>MIS Department</p>
+            </div>
+          `,
+          attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
+        })
+      );
+    }
+
+    // If approval status is set to approved, set the approval_date
+    if (approvalStatus === 'approved') {
+      await client.query(
+        `UPDATE requests
+         SET status = $1, approval_date = $2
+         WHERE id = $3`,
+        ['approved', dateApprovedByManager || new Date().toISOString(), parentId]
+      );
+    } else if (normalizedManagerEmail) {
+      if (!process.env.JWT_SECRET) {
+        console.error('JWT_SECRET is not configured. Manager review email will not be sent.');
+      } else {
+        const token = jwt.sign(
+          { requestID, type: 'manager_review' },
+          process.env.JWT_SECRET,
+          { expiresIn: '100d' }
+        );
+
+        const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;
+      emailJobs.push(
+        transporter.sendMail({
+          from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
+          to: normalizedManagerEmail,
+          subject: `Pending Access Authorization Request (Ref: ${requestID})`,
+          html: `
+            <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
+              <div style="text-align:center;margin-bottom:20px;">
+                <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+              </div>
+              <h2 style="text-align:center;color:#333;">Access Authorization Request</h2>
+              <p>Hello <b>${managerName}</b>,</p>
+              <p>A manual access request for <b>${associateName}</b> has been created and is awaiting your approval.</p>
+              <p><strong>Request ID:</strong> ${requestID}</p>
+              <div style="text-align:center;margin:30px 0;">
+                <a href="${managerReviewLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
+                  Review Request
+                </a>
+              </div>
+              <p>Thank you,<br/>MIS Department</p>
+            </div>
+          `,
+          attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
+        })
+      );
+      }
+    }
+
+    await client.query('COMMIT');
+
+    await Promise.allSettled(emailJobs);
+
+    res.status(201).json({
+      message: 'Record created successfully',
+      requestID: requestID,
+      request_id: requestID,
+      request_public_token: requestPublicToken,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Error creating manual input record:', err);
+    res.status(500).json({
+      error: err.message || 'Failed to create record',
+    });
+  } finally {
+    client.release();
+  }
+});
+
+module.exports = router;

@@ -31,8 +31,8 @@ function sanitizeCredentialRow(row) {
     id: row.id,
     application: row.application,
     username: row.username,
-    password: null,
-    has_password: Boolean(row.has_password),
+    password: row.password || null,
+    has_password: row.has_password !== undefined ? Boolean(row.has_password) : Boolean(row.password),
   };
 }
 
@@ -73,11 +73,12 @@ async function loadPublicRequest(token) {
   const credResult = await pool.query(
     `SELECT id, application, username,
             CASE
-              WHEN COALESCE(password_encrypted, '') <> '' OR COALESCE(password, '') <> '' THEN TRUE
-              ELSE FALSE
-            END AS has_password
+              WHEN COALESCE(password_encrypted, '') <> '' THEN pgp_sym_decrypt(password_encrypted::bytea, $2)
+              WHEN COALESCE(password, '') <> '' AND NOT (password ~ '^\\$2[aby]\\$\\d{2}\\$') THEN password
+              ELSE NULL
+            END AS password
      FROM application_credentials WHERE request_id = $1`,
-    [numericId]
+    [numericId, CREDENTIAL_ENCRYPTION_KEY]
   );
 
   return {
@@ -113,11 +114,12 @@ async function loadPublicRequestById(id) {
   const credResult = await pool.query(
     `SELECT id, application, username,
             CASE
-              WHEN COALESCE(password_encrypted, '') <> '' OR COALESCE(password, '') <> '' THEN TRUE
-              ELSE FALSE
-            END AS has_password
+              WHEN COALESCE(password_encrypted, '') <> '' THEN pgp_sym_decrypt(password_encrypted::bytea, $2)
+              WHEN COALESCE(password, '') <> '' AND NOT (password ~ '^\\$2[aby]\\$\\d{2}\\$') THEN password
+              ELSE NULL
+            END AS password
      FROM application_credentials WHERE request_id = $1`,
-    [id]
+    [id, CREDENTIAL_ENCRYPTION_KEY]
   );
 
   return {
@@ -435,11 +437,12 @@ router.get('/mis/:token', async (req, res) => {
     const credResult = await pool.query(
       `SELECT id, application, username,
               CASE
-                WHEN COALESCE(password_encrypted, '') <> '' OR COALESCE(password, '') <> '' THEN TRUE
-                ELSE FALSE
-              END AS has_password
+                WHEN COALESCE(password_encrypted, '') <> '' THEN pgp_sym_decrypt(password_encrypted::bytea, $2)
+                WHEN COALESCE(password, '') <> '' AND NOT (password ~ '^\\$2[aby]\\$\\d{2}\\$') THEN password
+                ELSE NULL
+              END AS password
        FROM application_credentials WHERE request_id = $1`,
-      [numericId]
+      [numericId, CREDENTIAL_ENCRYPTION_KEY]
     );
     const adminResult = await pool.query(
       `SELECT id, name, email FROM admins ORDER BY name ASC`

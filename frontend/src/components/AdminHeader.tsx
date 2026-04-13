@@ -7,6 +7,7 @@ import repositoryvector from '../assets/repository.svg';
 import emailvector from '../assets/email.svg';
 import lockvector from '../assets/lock.svg';
 import editvector from '../assets/edit.svg';
+import filevector from '../assets/file.svg';
 import { logout } from '../api/auth';
 import ThemeToggle from './ThemeToggle';
 
@@ -17,6 +18,13 @@ const NAV_ITEMS = [
     icon: <img src={repositoryvector} alt="Repository" />,
     key: 'repository',
     path: '/repository'
+  },
+  {
+    label: 'Manual Input',
+    title: 'Manually Input New Record',
+    icon: <img src={filevector} alt="Manual Input" />,
+    key: 'manual-input',
+    path: '/manual-input'
   },
   {
     label: 'Department Manager Email',
@@ -64,7 +72,8 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
       currentPath.startsWith('/repository') ||
       currentPath.startsWith('/managers') ||
       currentPath.startsWith('/accounts') ||
-      currentPath.startsWith('/dropdowns')
+      currentPath.startsWith('/dropdowns') ||
+      currentPath.startsWith('/manual-input')
     ) {
       localStorage.setItem('adminLastRoute', currentPath);
     }

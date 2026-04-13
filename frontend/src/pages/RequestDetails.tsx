@@ -14,7 +14,6 @@ interface Credential {
   application: string;
   username: string;
   password: string | null;
-  has_password?: boolean;
 }
 
 interface RequestDetailsData {
@@ -205,7 +204,7 @@ export default function RequestDetails() {
                     <tr key={`${item.application}-${index}`}>
                       <td>{item.application}</td>
                       <td>{item.username || '-'}</td>
-                      <td>{item.has_password ? 'Hidden for security' : '-'}</td>
+                      <td>{item.password || '-'}</td>
                     </tr>
                   )) : (
                     <tr><td colSpan={3}>No credentials recorded</td></tr>

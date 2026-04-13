@@ -7,6 +7,7 @@ import MISReview    from './pages/AdminReview';
 import AdminCreation from './pages/AdminAccounts';
 import ManagerEmails from './pages/ManagerEmails';
 import DropdownEdit from './pages/DropdownEdit';
+import ManualAdminInput from './pages/ManualAdminInput';
 import RequestTracker from './pages/RequestTracker';
 import RequestDetails from './pages/RequestDetails';
 import ProtectedRoute from './routes/ProtectedRoute';
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/managers"   element={<ProtectedRoute><ManagerEmails /></ProtectedRoute>} />
           <Route path="/accounts"   element={<ProtectedRoute><AdminCreation /></ProtectedRoute>} />
           <Route path="/dropdowns"  element={<ProtectedRoute><DropdownEdit /></ProtectedRoute>} />
+          <Route path="/manual-input" element={<ProtectedRoute><ManualAdminInput /></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
     </ThemeProvider>

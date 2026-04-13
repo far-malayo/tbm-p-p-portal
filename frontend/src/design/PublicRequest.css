@@ -255,6 +255,51 @@
   margin-bottom: 10px;
 }
 
+:root[data-theme='dark'] .public-request-card,
+:root[data-theme='dark'] .public-section,
+:root[data-theme='dark'] .public-status-card,
+:root[data-theme='dark'] .public-error-card,
+:root[data-theme='dark'] .public-credentials-spotlight,
+:root[data-theme='dark'] .public-mis-spotlight {
+  background: var(--surface-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .public-request-head,
+:root[data-theme='dark'] .public-table th,
+:root[data-theme='dark'] .public-table td,
+:root[data-theme='dark'] .public-callout {
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .public-info-list strong,
+:root[data-theme='dark'] .public-info-list span,
+:root[data-theme='dark'] .public-status-meta,
+:root[data-theme='dark'] .public-mis-spotlight p,
+:root[data-theme='dark'] .public-error-card p,
+:root[data-theme='dark'] .public-credentials-spotlight p,
+:root[data-theme='dark'] .public-table td {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .public-table,
+:root[data-theme='dark'] .public-credentials-spotlight .public-table {
+  background: var(--panel-bg) !important;
+}
+
+:root[data-theme='dark'] .public-table th {
+  background: rgba(184, 150, 62, 0.16) !important;
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .public-request-subtitle,
+:root[data-theme='dark'] .public-credentials-kicker,
+:root[data-theme='dark'] .public-mis-kicker,
+:root[data-theme='dark'] .public-error-card h2 {
+  color: var(--text-muted) !important;
+}
+
 @media (max-width: 640px) {
   .public-request-card {
     padding: 18px;

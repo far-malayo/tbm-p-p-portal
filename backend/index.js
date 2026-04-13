@@ -9,6 +9,7 @@ const requestRoutes  = require('./routes/requests');
 const managerRoutes  = require('./routes/managers');
 const adminRoutes = require('./routes/admins');
 const dropdownRoutes = require('./routes/dropdowns');
+const manualInputRoutes = require('./routes/manualInput');
 const authMiddleware = require('./middleware/auth');
 const pool = require('./db');
 
@@ -44,6 +45,7 @@ app.use('/api/requests', requestRoutes);
 app.use('/api/managers', managerRoutes);
 app.use('/api/admins', adminRoutes);
 app.use('/api/dropdowns', dropdownRoutes);
+app.use('/api/manual-input', manualInputRoutes);
 
 const PORT = process.env.PORT || 5000;
 

@@ -41,6 +41,9 @@ interface Request {
   mis_remarks?: string;
   completed_at?: string;
   credentials?: Credential[];
+  input_source?: string;
+  credentials_done?: boolean;
+  date_hired?: string;
 }
 
 interface ReportRow {
@@ -1629,7 +1632,9 @@ export default function Repository() {
                   <div><strong>Associate Name</strong><p>{selectedRequest.associate_name}</p></div>
                   <div><strong>Department</strong><p>{selectedRequest.department}</p></div>
                   <div><strong>Position</strong><p>{selectedRequest.position}</p></div>
+                  {selectedRequest.date_hired && <div><strong>Date Hired</strong><p>{formatDate(selectedRequest.date_hired)}</p></div>}
                   <div><strong>Date Submitted</strong><p>{formatDate(selectedRequest.created_at)}</p></div>
+                  <div><strong>Submitted Via</strong><p>{selectedRequest.input_source === 'manual' ? 'Manual Input' : 'System'}</p></div>
                   <div><strong>Status</strong>
                     <p><span className={`rp-status-pill ${selectedRequest.status.toLowerCase()}`}>{selectedRequest.status}</span></p>
                   </div>
