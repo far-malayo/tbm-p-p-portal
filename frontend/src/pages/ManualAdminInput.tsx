@@ -81,7 +81,7 @@ export default function ManualAdminInput() {
   });
 
   const [optionCheckmarks, setOptionCheckmarks] = useState({
-    approvalChecked: false,
+    approvalChecked: true,
   });
 
   const [dates, setDates] = useState({
@@ -181,6 +181,14 @@ export default function ManualAdminInput() {
       toast.warning("Please select a manager");
       return false;
     }
+    if (!dates.dateSubmitted) {
+      toast.warning("Date submitted is required");
+      return false;
+    }
+    if (optionCheckmarks.approvalChecked && !dates.dateApprovedByManager) {
+      toast.warning("Date approved by manager is required");
+      return false;
+    }
 
     for (let i = 0; i < applications.length; i++) {
       const app = applications[i];
@@ -262,7 +270,7 @@ export default function ManualAdminInput() {
     setSelectedManager(null);
     setApplications([{ ...EMPTY_APPLICATION }]);
     setOthers([{ ...EMPTY_OTHER }]);
-    setOptionCheckmarks({ approvalChecked: false });
+    setOptionCheckmarks({ approvalChecked: true });
     setDates({
       dateSubmitted: new Date().toISOString().split('T')[0],
       dateApprovedByManager: '',
@@ -323,7 +331,7 @@ export default function ManualAdminInput() {
       <div className="form-container">
         <div className="card form-page">
           <h2>Manually Input New Record</h2>
-          <p>Create a new access request record manually. Fields are not required in any field but information must be valid.</p>
+          <p>Create a new access request record manually. Fields marked with <span className="required-asterisk">*</span> are required.</p>
 
           <form
             onSubmit={(e) => {
@@ -336,7 +344,7 @@ export default function ManualAdminInput() {
             <section className="assoc-info">
               <h3>Associate Information</h3>
 
-              <label>Associate Name</label>
+              <label>Associate Name <span className="required-asterisk">*</span></label>
               <input
                 type="text"
                 maxLength={50}
@@ -345,7 +353,7 @@ export default function ManualAdminInput() {
                 placeholder="Enter associate name"
               />
 
-              <label>Department</label>
+              <label>Department <span className="required-asterisk">*</span></label>
               <select
                 value={form.department}
                 onChange={(e) => handleDepartmentChange(e.target.value)}
@@ -356,7 +364,7 @@ export default function ManualAdminInput() {
                 ))}
               </select>
 
-              <label>Position</label>
+              <label>Position <span className="required-asterisk">*</span></label>
               <input
                 type="text"
                 maxLength={50}
@@ -365,11 +373,12 @@ export default function ManualAdminInput() {
                 placeholder="Enter position"
               />
 
-              <label>Date Hired</label>
+              <label>Date Hired <span className="required-asterisk">*</span></label>
               <input
                 type="date"
                 value={form.dateHired}
                 onChange={(e) => updateForm('dateHired', e.target.value)}
+                className={!form.dateHired ? 'empty-date-input' : ''}
               />
 
               <label>Associate Email</label>
@@ -381,7 +390,7 @@ export default function ManualAdminInput() {
                 placeholder="Enter associate email"
               />
 
-              <label>Manager</label>
+              <label>Manager <span className="required-asterisk">*</span></label>
               <select
                 value={form.manager}
                 onChange={(e) => handleManagerChange(e.target.value)}
@@ -496,20 +505,22 @@ export default function ManualAdminInput() {
             {/* Dates */}
             <section className="assoc-info">
               <h3>Dates</h3>
-              <label>Date Submitted</label>
+              <label>Date Submitted <span className="required-asterisk">*</span></label>
               <input
                 type="date"
                 value={dates.dateSubmitted}
                 onChange={(e) => setDates(prev => ({ ...prev, dateSubmitted: e.target.value }))}
+                className={!dates.dateSubmitted ? 'empty-date-input' : ''}
               />
 
               {optionCheckmarks.approvalChecked && (
                 <>
-                  <label>Date Approved by Manager</label>
+                  <label>Date Approved by Manager <span className="required-asterisk">*</span></label>
                   <input
                     type="date"
                     value={dates.dateApprovedByManager}
                     onChange={(e) => setDates(prev => ({ ...prev, dateApprovedByManager: e.target.value }))}
+                    className={!dates.dateApprovedByManager ? 'empty-date-input' : ''}
                   />
                 </>
               )}

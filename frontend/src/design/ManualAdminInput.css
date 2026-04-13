@@ -202,6 +202,16 @@
   box-shadow: 0 0 0 2px rgba(178, 137, 46, 0.15);
 }
 
+.required-asterisk {
+  color: #c0392b;
+  font-weight: 700;
+}
+
+.empty-date-input {
+  background-color: #efefef;
+  color: #c6c4c4;
+}
+
 /* Credentials Section */
 
 .credentials-section {
@@ -297,6 +307,12 @@
 :root[data-theme='dark'] .remarks-input textarea {
   background: var(--input-bg) !important;
   color: var(--text-main) !important;
+  border-color: var(--input-border) !important;
+}
+
+:root[data-theme='dark'] .empty-date-input {
+  background: #2a2a2a !important;
+  color: #9a9a9a !important;
   border-color: var(--input-border) !important;
 }
 

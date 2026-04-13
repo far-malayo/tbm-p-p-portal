@@ -19,8 +19,8 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           {/* Public routes */}
-          <Route path="/"                    element={<Login />} />
-          <Route path="/login"               element={<Login />} />
+          <Route path="/"                    element={<Form />} />
+          <Route path="/misadmin"           element={<Login />} />
           <Route path="/form"                element={<Form />} />
           <Route path="/request-status/:token" element={<RequestTracker />} />
           <Route path="/request-details/:token" element={<RequestDetails />} />
