@@ -52,6 +52,7 @@ function isPublicDetailsExpired(request) {
 
 async function sendEmailWithAudit({
   action,
+  emailType,
   entityType,
   entityId,
   recipient,
@@ -68,7 +69,11 @@ async function sendEmailWithAudit({
       action: 'EMAIL_SKIPPED',
       entityType,
       entityId,
-      newValues: { recipient: null, skipReason: skipReason || 'recipient not provided' },
+      newValues: {
+        recipient: null,
+        email_type: emailType || 'unknown',
+        skipReason: skipReason || 'recipient not provided'
+      },
       ipAddress,
       userAgent,
       details,
@@ -85,7 +90,10 @@ async function sendEmailWithAudit({
       action,
       entityType,
       entityId,
-      newValues: { recipient },
+      newValues: {
+        recipient,
+        email_type: emailType || 'unknown'
+      },
       ipAddress,
       userAgent,
       details,
@@ -98,7 +106,10 @@ async function sendEmailWithAudit({
       action: 'EMAIL_FAILED',
       entityType,
       entityId,
-      newValues: { recipient },
+      newValues: {
+        recipient,
+        email_type: emailType || 'unknown'
+      },
       ipAddress,
       userAgent,
       details: `${details} - ${error.message}`,
@@ -223,7 +234,11 @@ async function sendRequesterCompletionEmail({ request, applications, others, cre
       action: 'EMAIL_SKIPPED',
       entityType: 'request',
       entityId: request.request_id,
-      newValues: { recipient: null, skipReason: 'requester email not provided' },
+      newValues: {
+        recipient: null,
+        email_type: 'request_details',
+        skipReason: 'requester email not provided'
+      },
       ipAddress: auditMeta.ipAddress,
       userAgent: auditMeta.userAgent,
       details: `Requester completion email skipped for request ${request.request_id}`,
@@ -301,7 +316,10 @@ async function sendRequesterCompletionEmail({ request, applications, others, cre
       action: 'EMAIL_SENT',
       entityType: 'request',
       entityId: request.request_id,
-      newValues: { recipient: request.requester_email },
+      newValues: {
+        recipient: request.requester_email,
+        email_type: 'request_details'
+      },
       ipAddress: auditMeta.ipAddress,
       userAgent: auditMeta.userAgent,
       details: `Requester completion email for request ${request.request_id}`,
@@ -314,7 +332,10 @@ async function sendRequesterCompletionEmail({ request, applications, others, cre
       action: 'EMAIL_FAILED',
       entityType: 'request',
       entityId: request.request_id,
-      newValues: { recipient: request.requester_email },
+      newValues: {
+        recipient: request.requester_email,
+        email_type: 'request_details'
+      },
       ipAddress: auditMeta.ipAddress,
       userAgent: auditMeta.userAgent,
       details: `Requester completion email for request ${request.request_id} failed: ${error.message}`,
@@ -362,6 +383,20 @@ router.get('/public/:token/status', async (req, res) => {
     const { request } = payload;
     const expiresAt = getPublicDetailsExpiryDate(request);
 
+    await AuditLogService.logAction({
+      adminId: null,
+      action: 'EMAIL_OPENED',
+      entityType: 'request',
+      entityId: request.request_id,
+      newValues: {
+        email_type: 'status_tracker',
+        opened: true
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Status tracker email link opened for request ${request.request_id}`,
+    });
+
     if (isPublicDetailsExpired(request)) {
       return res.status(410).json({
         error: 'Completed request link has expired.',
@@ -397,6 +432,20 @@ router.get('/public/:token/details', async (req, res) => {
     }
 
     const { request, applications, others, credentials } = payload;
+
+    await AuditLogService.logAction({
+      adminId: null,
+      action: 'EMAIL_OPENED',
+      entityType: 'request',
+      entityId: request.request_id,
+      newValues: {
+        email_type: 'request_details',
+        opened: true
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Request details email link opened for request ${request.request_id}`,
+    });
 
     if (request.status !== 'completed') {
       return res.status(409).json({ error: 'Request details are only available after MIS completion' });
@@ -449,6 +498,20 @@ router.get('/request/:token', async (req, res) => {
     if (!requestResult.rows.length) return res.status(404).json({ error: 'Request not found' });
 
     const requestRow = requestResult.rows[0];
+
+    await AuditLogService.logAction({
+      adminId: null,
+      action: 'EMAIL_OPENED',
+      entityType: 'request',
+      entityId: requestID,
+      newValues: {
+        email_type: 'manager_review',
+        opened: true
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Manager review email link opened for request ${requestID}`,
+    });
 
     const numericId = requestRow.id;
 
@@ -527,6 +590,7 @@ router.post('/request/:token/decision', async (req, res) => {
 
         adminEmailStatuses.push(await sendEmailWithAudit({
           action: 'EMAIL_SENT',
+          emailType: 'admin_review',
           entityType: 'request',
           entityId: requestID,
           recipient: admin.email,
@@ -609,6 +673,21 @@ router.get('/mis/:token', async (req, res) => {
     if (!requestResult.rows.length) return res.status(404).json({ error: 'Request not found' });
 
     const requestRow = requestResult.rows[0];
+
+    await AuditLogService.logAction({
+      adminId: decoded.adminId || null,
+      action: 'EMAIL_OPENED',
+      entityType: 'request',
+      entityId: requestID,
+      newValues: {
+        email_type: 'admin_review',
+        opened: true
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Admin review email link opened for request ${requestID}`,
+    });
+
     const numericId = requestRow.id;
 
     const appResult = await pool.query(

@@ -176,6 +176,16 @@ const AuditLogs: React.FC = () => {
         return 'badge-approve';
       case 'DECLINE':
         return 'badge-decline';
+      case 'COMPLETE':
+        return 'badge-complete';
+      case 'EMAIL_SENT':
+        return 'badge-email-sent';
+      case 'EMAIL_OPENED':
+        return 'badge-email-opened';
+      case 'EMAIL_FAILED':
+        return 'badge-email-failed';
+      case 'EMAIL_SKIPPED':
+        return 'badge-email-skipped';
       default:
         return 'badge-default';
     }
@@ -220,6 +230,11 @@ const AuditLogs: React.FC = () => {
                 <option value="LOGOUT">Logout</option>
                 <option value="APPROVE">Approve</option>
                 <option value="DECLINE">Decline</option>
+                <option value="COMPLETE">Complete</option>
+                <option value="EMAIL_SENT">Email Sent</option>
+                <option value="EMAIL_OPENED">Email Opened</option>
+                <option value="EMAIL_FAILED">Email Failed</option>
+                <option value="EMAIL_SKIPPED">Email Skipped</option>
               </select>
             </div>
 

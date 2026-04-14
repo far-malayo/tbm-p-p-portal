@@ -28,6 +28,7 @@ function buildDetailsLink(requestPublicToken) {
 
 async function sendEmailWithAudit({
   action,
+  emailType,
   entityType,
   entityId,
   recipient,
@@ -44,7 +45,11 @@ async function sendEmailWithAudit({
       action: 'EMAIL_SKIPPED',
       entityType,
       entityId,
-      newValues: { recipient: null, skipReason: skipReason || 'recipient not provided' },
+      newValues: {
+        recipient: null,
+        email_type: emailType || 'unknown',
+        skipReason: skipReason || 'recipient not provided'
+      },
       ipAddress,
       userAgent,
       details,
@@ -61,7 +66,10 @@ async function sendEmailWithAudit({
       action,
       entityType,
       entityId,
-      newValues: { recipient },
+      newValues: {
+        recipient,
+        email_type: emailType || 'unknown'
+      },
       ipAddress,
       userAgent,
       details,
@@ -74,7 +82,10 @@ async function sendEmailWithAudit({
       action: 'EMAIL_FAILED',
       entityType,
       entityId,
-      newValues: { recipient },
+      newValues: {
+        recipient,
+        email_type: emailType || 'unknown'
+      },
       ipAddress,
       userAgent,
       details: `${details} - ${error.message}`,
@@ -185,6 +196,7 @@ router.post('/', async (req, res) => {
 
     emailStatuses.push(await sendEmailWithAudit({
       action: 'EMAIL_SENT',
+      emailType: 'status_tracker',
       entityType: 'request',
       entityId: requestID,
       recipient: normalizedRequesterEmail,
@@ -231,6 +243,7 @@ router.post('/', async (req, res) => {
       const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;
       emailStatuses.push(await sendEmailWithAudit({
         action: 'EMAIL_SENT',
+        emailType: 'manager_review',
         entityType: 'request',
         entityId: requestID,
         recipient: managerEmail,
