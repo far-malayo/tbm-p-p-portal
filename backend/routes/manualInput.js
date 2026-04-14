@@ -106,6 +106,10 @@ router.post('/', auth, async (req, res) => {
 
   const normalizedAssociateEmail = typeof associateEmail === 'string' ? associateEmail.trim() : '';
   const normalizedManagerEmail = typeof managerEmail === 'string' ? managerEmail.trim() : '';
+  const isCompletedByAdmin = Boolean(credentialsDone);
+  const computedStatus = isCompletedByAdmin
+    ? 'completed'
+    : (approvalStatus === 'approved' ? 'approved' : 'pending');
 
   // Validate required fields
   if (!associateName || !department || !position || !dateHired || !managerName) {
@@ -178,15 +182,17 @@ router.post('/', auth, async (req, res) => {
         dateHired,
         managerName,
         normalizedAssociateEmail || null,
-        approvalStatus || 'pending',
+        computedStatus,
         'manual',
-        credentialsDone || false,
+        isCompletedByAdmin,
         misPerson ? parseInt(misPerson) : req.user.id,
         dateSubmitted || new Date().toISOString(),
-        approvalStatus === 'approved' ? dateApprovedByManager : null,
+        (computedStatus === 'approved' || computedStatus === 'completed')
+          ? (dateApprovedByManager || new Date().toISOString())
+          : null,
         managerComment || null,
         misRemarks || null,
-        credentialsDone ? (dateAccessCreated || null) : null,
+        isCompletedByAdmin ? (dateAccessCreated || new Date().toISOString()) : null,
       ]
     );
 
@@ -231,49 +237,68 @@ router.post('/', auth, async (req, res) => {
     const statusLink = buildStatusLink(requestPublicToken);
     const emailStatuses = [];
 
-    emailStatuses.push(await sendEmailWithAudit({
-      action: 'EMAIL_SENT',
-      entityType: 'request',
-      entityId: requestID,
-      recipient: normalizedAssociateEmail,
-      skipReason: 'associate email not provided',
-      ipAddress: req.clientIp,
-      userAgent: req.userAgent,
-      details: `Requester confirmation email for manual request ${requestID}`,
-      mailOptions: normalizedAssociateEmail ? {
-        from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
-        to: normalizedAssociateEmail,
-        subject: `Request Submitted Successfully (Ref: ${requestID})`,
-        html: `
-          <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
-            <div style="text-align:center;margin-bottom:20px;">
-              <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+    if (isCompletedByAdmin) {
+      emailStatuses.push({
+        status: 'skipped',
+        recipient: null,
+        details: 'Emails skipped because admin marked this manual request as completed',
+      });
+
+      await AuditLogService.logAction({
+        adminId: req.user.id,
+        action: 'EMAIL_SKIPPED',
+        entityType: 'request',
+        entityId: requestID,
+        newValues: { reason: 'manual request marked completed by admin' },
+        ipAddress: req.clientIp,
+        userAgent: req.userAgent,
+        details: `All emails skipped for manual request ${requestID} because it was marked completed by admin`,
+      });
+    } else {
+      emailStatuses.push(await sendEmailWithAudit({
+        action: 'EMAIL_SENT',
+        entityType: 'request',
+        entityId: requestID,
+        recipient: normalizedAssociateEmail,
+        skipReason: 'associate email not provided',
+        ipAddress: req.clientIp,
+        userAgent: req.userAgent,
+        details: `Requester confirmation email for manual request ${requestID}`,
+        mailOptions: normalizedAssociateEmail ? {
+          from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
+          to: normalizedAssociateEmail,
+          subject: `Request Submitted Successfully (Ref: ${requestID})`,
+          html: `
+            <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
+              <div style="text-align:center;margin-bottom:20px;">
+                <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+              </div>
+              <h2 style="text-align:center;color:#333;">Request Submitted</h2>
+              <p>Hello <b>${associateName}</b>,</p>
+              <p>Your access authorization request has been submitted successfully.</p>
+              <p><strong>Request ID:</strong> ${requestID}</p>
+              <div style="text-align:center;margin:30px 0;">
+                <a href="${statusLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
+                  Track Request Status
+                </a>
+              </div>
+              <p>Thank you,<br/>MIS Department</p>
             </div>
-            <h2 style="text-align:center;color:#333;">Request Submitted</h2>
-            <p>Hello <b>${associateName}</b>,</p>
-            <p>Your access authorization request has been submitted successfully.</p>
-            <p><strong>Request ID:</strong> ${requestID}</p>
-            <div style="text-align:center;margin:30px 0;">
-              <a href="${statusLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
-                Track Request Status
-              </a>
-            </div>
-            <p>Thank you,<br/>MIS Department</p>
-          </div>
-        `,
-        attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
-      } : null,
-    }));
+          `,
+          attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
+        } : null,
+      }));
+    }
 
     // If approval status is set to approved, set the approval_date
-    if (approvalStatus === 'approved') {
+    if (computedStatus === 'approved' || computedStatus === 'completed') {
       await client.query(
         `UPDATE requests
          SET status = $1, approval_date = $2
          WHERE id = $3`,
-        ['approved', dateApprovedByManager || new Date().toISOString(), parentId]
+        [computedStatus, dateApprovedByManager || new Date().toISOString(), parentId]
       );
-    } else if (normalizedManagerEmail) {
+    } else if (!isCompletedByAdmin && normalizedManagerEmail) {
       if (!process.env.JWT_SECRET) {
         await AuditLogService.logAction({
           adminId: req.user.id,
@@ -342,17 +367,15 @@ router.post('/', auth, async (req, res) => {
         date_hired: dateHired,
         manager: managerName,
         requester_email: normalizedAssociateEmail || null,
-        status: approvalStatus || 'pending',
+        status: computedStatus,
         input_source: 'manual',
-        credentials_done: Boolean(credentialsDone),
+        credentials_done: isCompletedByAdmin,
         mis_personnel: misPerson ? parseInt(misPerson, 10) : req.user.id
       },
       ipAddress: req.clientIp,
       userAgent: req.userAgent,
       details: `Manual request ${requestID} created`
     });
-
-    await Promise.allSettled(emailJobs);
 
     res.status(201).json({
       message: 'Record created successfully',

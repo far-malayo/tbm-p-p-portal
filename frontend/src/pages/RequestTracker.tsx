@@ -90,6 +90,7 @@ export default function RequestTracker() {
               <div className="public-status-meta">
                 <span><strong>Reference:</strong> {data.requestId}</span>
                 {data.completedAt && <span><strong>Completed:</strong> {formatDate(data.completedAt)}</span>}
+                {data.expiresAt && <span><strong>Details Expires:</strong> {formatDate(data.expiresAt)}</span>}
               </div>
 
               <div className="public-callout">
@@ -109,7 +110,7 @@ export default function RequestTracker() {
 
               {data.status === 'completed' && data.detailsAvailable && (
                 <p>
-                  Keep this link for live status updates.
+                  Keep this link and open details before it expires.
                 </p>
               )}
 

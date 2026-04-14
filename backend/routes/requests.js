@@ -20,8 +20,35 @@ const transporter = nodemailer.createTransport({
 
 const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
 const CREDENTIAL_ENCRYPTION_KEY = process.env.CREDENTIAL_ENCRYPTION_KEY || process.env.JWT_SECRET;
+const PUBLIC_COMPLETED_DETAILS_RETENTION_DAYS = (() => {
+  const parsed = Number.parseInt(process.env.PUBLIC_COMPLETED_DETAILS_RETENTION_DAYS || '7', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 7;
+})();
 
 let credentialEncryptionColumnEnsured = false;
+
+function getPublicDetailsExpiryDate(request) {
+  if (!request || request.status !== 'completed' || !request.completed_at) {
+    return null;
+  }
+
+  const completedAt = new Date(request.completed_at);
+  if (Number.isNaN(completedAt.getTime())) {
+    return null;
+  }
+
+  completedAt.setDate(completedAt.getDate() + PUBLIC_COMPLETED_DETAILS_RETENTION_DAYS);
+  return completedAt;
+}
+
+function isPublicDetailsExpired(request) {
+  const expiry = getPublicDetailsExpiryDate(request);
+  if (!expiry) {
+    return false;
+  }
+
+  return Date.now() > expiry.getTime();
+}
 
 async function sendEmailWithAudit({
   action,
@@ -333,12 +360,24 @@ router.get('/public/:token/status', async (req, res) => {
     }
 
     const { request } = payload;
+    const expiresAt = getPublicDetailsExpiryDate(request);
+
+    if (isPublicDetailsExpired(request)) {
+      return res.status(410).json({
+        error: 'Completed request link has expired.',
+        requestId: request.request_id,
+        status: request.status,
+        completedAt: request.completed_at,
+        expiresAt: expiresAt ? expiresAt.toISOString() : null,
+        detailsAvailable: false,
+      });
+    }
 
     res.json({
       requestId: request.request_id,
       status: request.status,
       completedAt: request.completed_at,
-      expiresAt: null,
+      expiresAt: expiresAt ? expiresAt.toISOString() : null,
       detailsAvailable: request.status === 'completed',
     });
   } catch (err) {
@@ -363,12 +402,23 @@ router.get('/public/:token/details', async (req, res) => {
       return res.status(409).json({ error: 'Request details are only available after MIS completion' });
     }
 
+    const expiresAt = getPublicDetailsExpiryDate(request);
+    if (isPublicDetailsExpired(request)) {
+      return res.status(410).json({
+        error: 'Completed request details link has expired.',
+        requestId: request.request_id,
+        status: request.status,
+        completedAt: request.completed_at,
+        expiresAt: expiresAt ? expiresAt.toISOString() : null,
+      });
+    }
+
     res.json({
       ...request,
       applications,
       others,
       credentials,
-      expiresAt: null,
+      expiresAt: expiresAt ? expiresAt.toISOString() : null,
     });
   } catch (err) {
     console.error(err);

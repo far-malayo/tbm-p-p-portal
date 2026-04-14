@@ -90,11 +90,13 @@ export default function ManualAdminInput() {
 
   const [optionCheckmarks, setOptionCheckmarks] = useState({
     approvalChecked: true,
+    adminCompletedChecked: false,
   });
 
   const [dates, setDates] = useState({
     dateSubmitted: new Date().toISOString().split('T')[0],
     dateApprovedByManager: '',
+    dateAccessCreated: '',
   });
 
   const [remarks, setRemarks] = useState({
@@ -197,6 +199,10 @@ export default function ManualAdminInput() {
       toast.warning("Date approved by manager is required");
       return false;
     }
+    if (optionCheckmarks.adminCompletedChecked && !dates.dateAccessCreated) {
+      toast.warning("Date completed is required when admin marked the request as completed");
+      return false;
+    }
 
     for (let i = 0; i < applications.length; i++) {
       const app = applications[i];
@@ -245,11 +251,13 @@ export default function ManualAdminInput() {
         others,
         credentials: [],
         isManualInput: true,
-        credentialsDone: false,
-        approvalStatus: optionCheckmarks.approvalChecked ? 'approved' : 'pending',
+        credentialsDone: optionCheckmarks.adminCompletedChecked,
+        approvalStatus: optionCheckmarks.adminCompletedChecked
+          ? 'completed'
+          : (optionCheckmarks.approvalChecked ? 'approved' : 'pending'),
         dateSubmitted: dates.dateSubmitted,
         dateApprovedByManager: optionCheckmarks.approvalChecked ? dates.dateApprovedByManager : null,
-        dateAccessCreated: null,
+        dateAccessCreated: optionCheckmarks.adminCompletedChecked ? dates.dateAccessCreated : null,
         managerComment: remarks.approvalRemarks || null,
         misRemarks: null,
         misPerson: null,
@@ -279,10 +287,11 @@ export default function ManualAdminInput() {
     setSelectedManager(null);
     setApplications([{ ...EMPTY_APPLICATION }]);
     setOthers([{ ...EMPTY_OTHER }]);
-    setOptionCheckmarks({ approvalChecked: true });
+    setOptionCheckmarks({ approvalChecked: true, adminCompletedChecked: false });
     setDates({
       dateSubmitted: new Date().toISOString().split('T')[0],
       dateApprovedByManager: '',
+      dateAccessCreated: '',
     });
     setRemarks({ approvalRemarks: '' });
   };
@@ -332,7 +341,10 @@ export default function ManualAdminInput() {
             <p><strong>Department:</strong> {form.department}</p>
             <p><strong>Position:</strong> {form.position}</p>
             <p><strong>Manager:</strong> {form.manager}</p>
-            <p><strong>Approval Status:</strong> {optionCheckmarks.approvalChecked ? 'Approved' : 'Pending'}</p>
+            <p><strong>Approval Status:</strong> {optionCheckmarks.adminCompletedChecked ? 'Completed' : (optionCheckmarks.approvalChecked ? 'Approved' : 'Pending')}</p>
+            {optionCheckmarks.adminCompletedChecked && (
+              <p><strong>Date Completed:</strong> {dates.dateAccessCreated}</p>
+            )}
             <div className="modal-buttons">
               <button onClick={() => setShowConfirm(false)} className="cancel">
                 Cancel
@@ -544,6 +556,18 @@ export default function ManualAdminInput() {
                   />
                 </>
               )}
+
+              {optionCheckmarks.adminCompletedChecked && (
+                <>
+                  <label>Date Completed <span className="required-asterisk">*</span></label>
+                  <input
+                    type="date"
+                    value={dates.dateAccessCreated}
+                    onChange={(e) => setDates(prev => ({ ...prev, dateAccessCreated: e.target.value }))}
+                    className={!dates.dateAccessCreated ? 'empty-date-input' : ''}
+                  />
+                </>
+              )}
             </section>
 
             {/* Options */}
@@ -558,10 +582,28 @@ export default function ManualAdminInput() {
                       setOptionCheckmarks(prev => ({
                         ...prev,
                         approvalChecked: e.target.checked,
+                        adminCompletedChecked: e.target.checked ? prev.adminCompletedChecked : false,
                       }))
                     }
                   />
                   <span>Manager has approved this request</span>
+                </label>
+              </div>
+
+              <div className="checkbox-group">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={optionCheckmarks.adminCompletedChecked}
+                    onChange={(e) =>
+                      setOptionCheckmarks(prev => ({
+                        ...prev,
+                        approvalChecked: e.target.checked ? true : prev.approvalChecked,
+                        adminCompletedChecked: e.target.checked,
+                      }))
+                    }
+                  />
+                  <span>Admin has completed this request</span>
                 </label>
               </div>
 

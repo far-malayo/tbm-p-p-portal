@@ -136,6 +136,7 @@ export default function RequestDetails() {
                   <strong>Manager Decision</strong><span>{formatDate(data.approval_date)}</span>
                   <strong>MIS Personnel</strong><span>{data.mis_name || '-'}</span>
                   <strong>Completed On</strong><span>{formatDate(data.completed_at)}</span>
+                  <strong>Details Link Expires</strong><span>{formatDate(data.expiresAt)}</span>
                 </div>
               </section>
             </div>
@@ -211,7 +212,7 @@ export default function RequestDetails() {
                   )}
                 </tbody>
               </table>
-              <br/><br/>
+
               <h3>Remarks</h3>
               <p>{misRemarks || 'No remarks were provided by MIS for this request.'}</p>
             </section>
