@@ -464,11 +464,11 @@ export default function ManualAdminInput() {
                     ))}
                   </select>
 
-                  <label>Remarks</label>
+                  <label>Permission & Rights</label>
                   <textarea
                     value={app.remarks}
                     onChange={(e) => updateApplication(index, 'remarks', e.target.value)}
-                    placeholder="Enter remarks"
+                    placeholder="Enter permission and rights"
                   />
 
                   {applications.length > 1 && (

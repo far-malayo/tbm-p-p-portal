@@ -186,8 +186,8 @@ export default function Form() {
       const hasAnyValue = app.application || app.permission || app.remarks;
       if (hasAnyValue) {
         if (!app.application)    { toast.error(`Application #${i + 1}: Select application`); return false; }
-        if (!app.permission)     { toast.error(`Application #${i + 1}: Select permission`);  return false; }
-        if (!app.remarks.trim()) { toast.error(`Application #${i + 1}: Remarks required`);   return false; }
+        if (!app.permission)     { toast.error(`Application #${i + 1}: Select property`);  return false; }
+        if (!app.remarks.trim()) { toast.error(`Application #${i + 1}: Permission and Rights required`);   return false; }
       }
     }
 
@@ -285,22 +285,25 @@ export default function Form() {
                 <input
                   type="text"
                   maxLength={50}
+                  placeholder="e.g. Juan Dela Cruz"
                   value={form.associateName}
                   onChange={(e) => updateForm('associateName', e.target.value)}
                 />
 
                 <div className='form-email'>
                 <label>Email <span style={{ color: '#666' }}><i>(optional)</i></span></label>
-                <p>Input email to receive status updates.</p>
+                <p>Input email to receive live status updates)</p>
                 </div>
                 <input
                   type="email"
                   maxLength={100}
+                  placeholder="e.g. juandelacruz@company.com"
                   value={form.requesterEmail}
                   onChange={(e) => updateForm('requesterEmail', e.target.value)}
                 />
 
                 <label>Department <span style={{ color: 'red' }}>*</span></label>
+      
                 <select
                   value={form.department}
                   onChange={(e) => handleDepartmentChange(e.target.value)}
@@ -310,14 +313,17 @@ export default function Form() {
                 </select>
 
                 <label>Position <span style={{ color: 'red' }}>*</span></label>
+               
                 <input
                   type="text"
                   maxLength={100}
+                  placeholder="e.g. Front Office Associate"
                   value={form.position}
                   onChange={(e) => updateForm('position', e.target.value)}
                 />
 
                 <label>Date Hired <span style={{ color: 'red' }}>*</span></label>
+          
                 <input
                   type="date"
                   value={form.dateHired}
@@ -326,6 +332,7 @@ export default function Form() {
                 />
 
                 <label>Manager Name <span style={{ color: 'red' }}>*</span></label>
+                
                 <select
                   value={selectedManager?.managername ?? ''}
                   onChange={(e) => handleManagerChange(e.target.value)}
@@ -349,7 +356,9 @@ export default function Form() {
                   {applications.map((app, index) => (
                     <div className="req-entry" key={index}>
                       <div className="appreq-row">
+                        
                         <label>Application</label>
+                        
                         <select
                           value={app.application}
                           onChange={(e) => updateApplication(index, "application", e.target.value)}
@@ -359,23 +368,26 @@ export default function Form() {
                         </select>
 
                         <label>
-                          Property & Permission
+                          Property 
                           {app.application && <span style={{ color: 'red' }}> *</span>}
                         </label>
                         <select
                           value={app.permission}
                           onChange={(e) => updateApplication(index, "permission", e.target.value)}
                         >
-                          <option value="">Select Access</option>
+                          <option value="">Select Property</option>
                           {properties.map(p => <option key={p} value={p}>{p}</option>)}
                         </select>
                       </div>
 
                       <div className="remarks-row">
-                        <label>Remarks {app.application && <span style={{ color: 'red' }}> *</span>}</label>
+                        
+                        <label>Permission & Rights {app.application && <span style={{ color: 'red' }}> *</span>}</label>
+                      
                         <textarea
                           rows={1}
                           maxLength={250}
+                          placeholder="State the type of access you need. e.g., level 1 access, same with someone's access, etc."
                           value={app.remarks}
                           onChange={(e) => updateApplication(index, "remarks", e.target.value)}
                         />
@@ -396,7 +408,7 @@ export default function Form() {
                     <div className="req-entry" key={index}>
                       <div className="otherreq-row">
                         <label>Others</label>
-                        <select
+                       <select
                           value={item.type}
                           onChange={(e) => updateOther(index, "type", e.target.value)}
                         >
@@ -408,6 +420,7 @@ export default function Form() {
                         <textarea
                           rows={1}
                           maxLength={250}
+                          placeholder="Describe your request details"
                           value={item.remarks}
                           required={!!item.type}
                           onChange={(e) => updateOther(index, "remarks", e.target.value)}

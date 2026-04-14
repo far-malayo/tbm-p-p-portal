@@ -263,7 +263,7 @@ export default function MISReview() {
                   <input type="text" value={app.permission} readOnly />
                 </div>
                 <div className="mis-remarks-row">
-                  <label>Remarks</label>
+                  <label>Permission & Rights</label>
                   <textarea value={app.remarks} readOnly />
                 </div>
               </div>

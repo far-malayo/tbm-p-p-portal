@@ -191,14 +191,14 @@ form {
 
 .appreq-row {
   display: grid;
-  grid-template-columns: .87fr 1.5fr 1.5fr 2fr;
+  grid-template-columns: 1.2fr 2fr .8fr 2.5fr;
   gap: 12px;
   align-items: center;
 }
 
 .remarks-row {
   display: grid;
-  grid-template-columns: 1fr 6fr;
+  grid-template-columns: 1.1fr 5fr;
   gap: 12px;
   align-items: center;
 }

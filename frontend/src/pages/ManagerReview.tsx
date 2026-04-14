@@ -247,11 +247,11 @@ export default function ManagerReview() {
                   <label>Application</label>
                   <input type="text" value={app.application} readOnly />
 
-                  <label>Property & Permission | Rights</label>
+                  <label>Property</label>
                   <input type="text" value={app.permission} readOnly />
                 </div>
                 <div className="mgr-remarks-row">
-                  <label>Remarks</label>
+                  <label>Permission & Rights</label>
                   <textarea rows={1} value={app.remarks} readOnly />
                 </div>
               </div>

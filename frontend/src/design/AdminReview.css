@@ -142,7 +142,7 @@ textarea {
 
 .mis-app-row {
   display: grid;
-  grid-template-columns: 1fr 2fr 2fr 3fr;
+  grid-template-columns: 2fr 3fr 1fr 3.5fr;
   gap: 12px;
 }
 
@@ -155,7 +155,7 @@ textarea {
 
 .mis-remarks-row {
   display: grid;
-  grid-template-columns: 0.7fr 5fr;
+  grid-template-columns: 1fr 4fr;
   gap: 12px;
   align-items: center;
 }
