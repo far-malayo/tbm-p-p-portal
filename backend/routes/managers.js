@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const pool = require("../db");
 const auth = require("../middleware/auth");
+const AuditLogService = require('../services/auditLog');
 
 // GET /api/managers/manager-emails — public (used by the Form page)
 router.get("/manager-emails", async (req, res) => {
@@ -62,6 +63,17 @@ router.post("/manager-emails", async (req, res) => {
       [department, managername, email]
     );
 
+    await AuditLogService.logAction({
+      adminId: req.user.id,
+      action: 'CREATE',
+      entityType: 'manager_email',
+      entityId: result.rows[0].id,
+      newValues: { department, managername, email },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Manager email added for ${department}`
+    });
+
     res.json({ message: "Manager email added", id: result.rows[0].id });
   } catch (err) {
     console.error(err);
@@ -75,12 +87,29 @@ router.put("/manager-emails/:id", async (req, res) => {
   const { department, managername, email } = req.body;
 
   try {
+    const previous = await pool.query(
+      `SELECT department, managername, email FROM manager_emails WHERE id = $1`,
+      [id]
+    );
+
     await pool.query(
       `UPDATE manager_emails
        SET department = $1, managername = $2, email = $3
        WHERE id = $4`,
       [department, managername, email, id]
     );
+
+    await AuditLogService.logAction({
+      adminId: req.user.id,
+      action: 'UPDATE',
+      entityType: 'manager_email',
+      entityId: id,
+      oldValues: previous.rows[0] || null,
+      newValues: { department, managername, email },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Manager email ${id} updated`
+    });
 
     res.json({ message: "Manager email updated" });
   } catch (err) {
@@ -94,7 +123,24 @@ router.delete("/manager-emails/:id", async (req, res) => {
   const { id } = req.params;
 
   try {
+    const previous = await pool.query(
+      `SELECT department, managername, email FROM manager_emails WHERE id = $1`,
+      [id]
+    );
+
     await pool.query(`DELETE FROM manager_emails WHERE id = $1`, [id]);
+
+    await AuditLogService.logAction({
+      adminId: req.user.id,
+      action: 'DELETE',
+      entityType: 'manager_email',
+      entityId: id,
+      oldValues: previous.rows[0] || null,
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Manager email ${id} deleted`
+    });
+
     res.json({ message: "Manager email deleted" });
   } catch (err) {
     console.error(err);

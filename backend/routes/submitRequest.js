@@ -4,6 +4,7 @@ const router = express.Router();
 const pool = require('../db');
 const nodemailer = require('nodemailer');
 const jwt = require('jsonwebtoken');
+const AuditLogService = require('../services/auditLog');
 
 const transporter = nodemailer.createTransport({
   host: "mail.thebellevue.com",
@@ -23,6 +24,64 @@ function buildStatusLink(requestPublicToken) {
 
 function buildDetailsLink(requestPublicToken) {
   return `${FRONTEND_BASE_URL}/request-details/${requestPublicToken}`;
+}
+
+async function sendEmailWithAudit({
+  action,
+  entityType,
+  entityId,
+  recipient,
+  details,
+  mailOptions,
+  skipReason,
+  ipAddress,
+  userAgent,
+  adminId = null,
+}) {
+  if (!recipient) {
+    await AuditLogService.logAction({
+      adminId,
+      action: 'EMAIL_SKIPPED',
+      entityType,
+      entityId,
+      newValues: { recipient: null, skipReason: skipReason || 'recipient not provided' },
+      ipAddress,
+      userAgent,
+      details,
+    });
+
+    return { status: 'skipped', recipient: null, details };
+  }
+
+  try {
+    await transporter.sendMail(mailOptions);
+
+    await AuditLogService.logAction({
+      adminId,
+      action,
+      entityType,
+      entityId,
+      newValues: { recipient },
+      ipAddress,
+      userAgent,
+      details,
+    });
+
+    return { status: 'sent', recipient, details };
+  } catch (error) {
+    await AuditLogService.logAction({
+      adminId,
+      action: 'EMAIL_FAILED',
+      entityType,
+      entityId,
+      newValues: { recipient },
+      ipAddress,
+      userAgent,
+      details: `${details} - ${error.message}`,
+    });
+
+    return { status: 'failed', recipient, details, error: error.message };
+  }
 }
 
 router.post('/', async (req, res) => {
@@ -120,113 +179,127 @@ router.post('/', async (req, res) => {
 
     await Promise.all([...appInserts, ...otherInserts]);
 
-    await client.query('COMMIT');
-
     const statusTrackerLink = buildStatusLink(requestPublicToken);
     const completedRequestLink = buildDetailsLink(requestPublicToken);
-    const emailJobs = [];
+    const emailStatuses = [];
 
-    if (normalizedRequesterEmail) {
-      emailJobs.push(
-        transporter.sendMail({
+    emailStatuses.push(await sendEmailWithAudit({
+      action: 'EMAIL_SENT',
+      entityType: 'request',
+      entityId: requestID,
+      recipient: normalizedRequesterEmail,
+      skipReason: 'requester email not provided',
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Requester confirmation email for request ${requestID}`,
+      mailOptions: normalizedRequesterEmail ? {
+        from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
+        to: normalizedRequesterEmail,
+        subject: `Request Submitted Successfully (Ref: ${requestID})`,
+        html: `
+          <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
+            <div style="text-align:center;margin-bottom:20px;">
+              <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+            </div>
+            <h2 style="text-align:center;color:#333;">Request Submitted</h2>
+            <p>Hello <b>${associateName}</b>,</p>
+            <p>Your access authorization request has been submitted successfully.</p>
+            <p><strong>Request ID:</strong> ${requestID}</p>
+            <div style="text-align:center;margin:30px 0;">
+              <a href="${statusTrackerLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
+                Track Request Status
+              </a>
+            </div>
+            <p>Thank you,<br/>MIS Department</p>
+          </div>
+        `,
+        attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
+      } : null,
+    }));
+
+    if (!managerEmail || !process.env.JWT_SECRET) {
+      throw new Error(!managerEmail
+        ? 'Manager email is required before submitting the request.'
+        : 'JWT_SECRET is not configured. Unable to send manager review email.');
+    } else {
+      const token = jwt.sign(
+        { requestID, type: 'manager_review' },
+        process.env.JWT_SECRET,
+        { expiresIn: '100d' }
+      );
+
+      const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;
+      emailStatuses.push(await sendEmailWithAudit({
+        action: 'EMAIL_SENT',
+        entityType: 'request',
+        entityId: requestID,
+        recipient: managerEmail,
+        ipAddress: req.clientIp,
+        userAgent: req.userAgent,
+        details: `Manager review email for request ${requestID}`,
+        mailOptions: {
           from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
-          to: normalizedRequesterEmail,
-          subject: `Request Submitted Successfully (Ref: ${requestID})`,
+          to: managerEmail,
+          subject: `New Access Authorization Request (Ref: ${requestID})`,
           html: `
-            <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
-              <div style="text-align:center;margin-bottom:20px;">
-                <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+            <div style="max-width: 600px;margin: auto;border: 1px solid #ddd;border-radius: 10px;padding: 20px;font-family: Arial, sans-serif;background-color: #f9f9f9;">
+              <div style="text-align: center; margin-bottom: 20px;">
+                <img src="cid:logo" alt="Company Logo" style="max-height: 80px;">
               </div>
-              <h2 style="text-align:center;color:#333;">Request Submitted</h2>
-              <p>Hello <b>${associateName}</b>,</p>
-              <p>Your access authorization request has been submitted successfully.</p>
+              <h2 style="text-align: center; color: #333;">Access Authorization Request</h2>
+              <p>Hello <b>${managerName}</b>,</p>
+              <p>You have a new access request from <b>${associateName}</b>.</p>
               <p><strong>Request ID:</strong> ${requestID}</p>
-              <div style="text-align:center;margin:30px 0;">
-                <a href="${statusTrackerLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
-                  Track Request Status
-                </a>
+              <div style="text-align: center; margin: 30px 0;">
+                <a href="${managerReviewLink}" style="background-color: #B2892E;color: white;padding: 12px 24px;text-decoration: none;border-radius: 5px;font-weight: bold;display: inline-block;">Review Request</a>
               </div>
-           
               <p>Thank you,<br/>MIS Department</p>
             </div>
           `,
           attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
-        })
-      );
+        }
+      }));
     }
 
-    if (managerEmail) {
-      if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is not configured. Manager review email will not be sent.');
-      } else {
-        const token = jwt.sign(
-          { requestID, type: 'manager_review' },
-          process.env.JWT_SECRET,
-          { expiresIn: '100d' }
-        );
-
-        const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;
-        emailJobs.push(
-          transporter.sendMail({
-            from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
-            to: managerEmail,
-            subject: `New Access Authorization Request (Ref: ${requestID})`,
-            html: `
-              <div style="
-                max-width: 600px;
-                margin: auto;
-                border: 1px solid #ddd;
-                border-radius: 10px;
-                padding: 20px;
-                font-family: Arial, sans-serif;
-                background-color: #f9f9f9;
-              ">
-                <div style="text-align: center; margin-bottom: 20px;">
-                  <img src="cid:logo" alt="Company Logo" style="max-height: 80px;">
-                </div>
-
-                <h2 style="text-align: center; color: #333;">Access Authorization Request</h2>
-
-                <p>Hello <b>${managerName}</b>,</p>
-                <p>You have a new access request from <b>${associateName}</b>.</p>
-                <p><strong>Request ID:</strong> ${requestID}</p>
-
-                <div style="text-align: center; margin: 30px 0;">
-                  <a href="${managerReviewLink}" style="
-                    background-color: #B2892E;
-                    color: white;
-                    padding: 12px 24px;
-                    text-decoration: none;
-                    border-radius: 5px;
-                    font-weight: bold;
-                    display: inline-block;
-                  ">
-                    Review Request
-                  </a>
-                </div>
-
-                <p>Thank you,<br/>MIS Department</p>
-              </div>
-            `,
-            attachments: [
-              {
-                filename: 'logo.png',
-                path: './public/logo.png',
-                cid: 'logo'
-              }
-            ]
-          })
-        );
-      }
+    const requesterEmailStatus = emailStatuses.find((status) => status.details?.includes('Requester confirmation email'));
+    if (normalizedRequesterEmail && requesterEmailStatus && requesterEmailStatus.status !== 'sent') {
+      throw new Error('Requester confirmation email failed. Request was not saved.');
     }
 
-    await Promise.allSettled(emailJobs);
+    const managerEmailStatus = emailStatuses.find((status) => status.details?.includes('Manager review email'));
+    if (!managerEmailStatus || managerEmailStatus.status !== 'sent') {
+      throw new Error('Manager review email failed. Request was not saved.');
+    }
+
+    await client.query('COMMIT');
+
+    await AuditLogService.logAction({
+      adminId: null,
+      action: 'CREATE',
+      entityType: 'request',
+      entityId: requestID,
+      newValues: {
+        associate_name: associateName,
+        department,
+        position,
+        date_hired: dateHired || null,
+        manager: managerName,
+        requester_email: normalizedRequesterEmail || null,
+        application_count: (applications || []).filter(a => a.application).length,
+        other_count: (others || []).filter(o => o.type).length,
+        source: 'form'
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Request ${requestID} created from public form`
+    });
 
     res.json({
       message: 'Request saved successfully',
       requestID,
       statusTrackerLink,
       completedRequestLink,
+      emailStatuses,
     });
 
   } catch (err) {

@@ -774,6 +774,32 @@ export default function Repository() {
       return;
     }
 
+    void axios.post(
+      '/api/requests/requests/report/print',
+      {
+        totalRecords: reportRows.length,
+        selectedColumns: selectedReportColumns,
+        filters: {
+          departments: reportDepartments,
+          managers: reportManagers,
+          misPersonnel: reportMISPersonnel,
+          dateFrom: reportDateFrom,
+          dateTo: reportDateTo,
+          applications: reportApplications,
+          properties: reportProperties,
+          otherTypes: reportOtherTypes,
+          remarks: reportRemarks,
+          statuses: reportStatuses,
+          archived: reportArchived,
+          sortField: reportSortField,
+          sortOrder: reportSortOrder,
+        },
+      },
+      { withCredentials: true }
+    ).catch(() => {
+      // Do not block print if audit write fails.
+    });
+
     const tableHead = ["No.", ...selectedReportColumnDefs.map((col) => col.label)]
       .map((col) => `<th>${escapeHtml(col)}</th>`)
       .join("");
@@ -869,6 +895,17 @@ export default function Repository() {
       toast.error("No request selected");
       return;
     }
+
+    if (selectedRequest.id) {
+      void axios.post(
+        `/api/requests/requests/${selectedRequest.id}/print`,
+        {},
+        { withCredentials: true }
+      ).catch(() => {
+        // Do not block print if audit write fails.
+      });
+    }
+
     const requestIdentifier = selectedRequest.request_id || (selectedRequest.id ? `#${selectedRequest.id}` : "-");
 
     const detailRows: Array<[string, string | null]> = [

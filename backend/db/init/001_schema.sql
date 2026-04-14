@@ -126,3 +126,24 @@ ALTER TABLE requests
 
 ALTER TABLE requests
 	ADD COLUMN IF NOT EXISTS credentials_done BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- AUDIT LOGS TABLE
+CREATE TABLE IF NOT EXISTS audit_logs (
+	id BIGSERIAL PRIMARY KEY,
+	admin_id BIGINT REFERENCES admins(id) ON DELETE SET NULL,
+	action TEXT NOT NULL,
+	entity_type TEXT NOT NULL,
+	entity_id TEXT,
+	old_values JSONB,
+	new_values JSONB,
+	ip_address INET,
+	user_agent TEXT,
+	details TEXT,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_admin_id ON audit_logs(admin_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_entity_type ON audit_logs(entity_type);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_entity_id ON audit_logs(entity_id);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);

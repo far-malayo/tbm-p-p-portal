@@ -11,6 +11,8 @@ const adminRoutes = require('./routes/admins');
 const dropdownRoutes = require('./routes/dropdowns');
 const manualInputRoutes = require('./routes/manualInput');
 const authMiddleware = require('./middleware/auth');
+const requestMetadata = require('./middleware/requestMetadata');
+const auditLogsRoutes = require('./routes/auditLogs');
 const pool = require('./db');
 
 const app = express();
@@ -26,6 +28,7 @@ const allowedOrigins = [
 
 app.use(express.json());
 app.use(cookieParser());
+app.use(requestMetadata);
 
 app.use(cors({
   origin(origin, callback) {
@@ -46,6 +49,7 @@ app.use('/api/managers', managerRoutes);
 app.use('/api/admins', adminRoutes);
 app.use('/api/dropdowns', dropdownRoutes);
 app.use('/api/manual-input', manualInputRoutes);
+app.use('/api/audit-logs', auditLogsRoutes);
 
 const PORT = process.env.PORT || 5000;
 

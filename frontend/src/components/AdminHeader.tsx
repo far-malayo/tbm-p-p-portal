@@ -47,6 +47,13 @@ const NAV_ITEMS = [
     key: 'dropdown-edit',
     path: '/dropdowns'
   },
+  {
+    label: 'Audit Logs',
+    title: 'System Audit Logs',
+    icon: <span style={{ fontSize: '14px' }}>📋</span>,
+    key: 'audit-logs',
+    path: '/audit-logs'
+  },
 ];
 
 interface HeaderProps {
@@ -57,14 +64,24 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
   const [sidebarOpen, setSidebarOpen]             = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [loggingOut, setLoggingOut]               = useState(false);
+  const [userRole, setUserRole]                   = useState<string | null>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const navigate   = useNavigate();
   const location   = useLocation();
 
+  const visibleNavItems = NAV_ITEMS.filter(item => item.key !== 'audit-logs' || userRole === 'superadmin');
+
   // Derive the header title from the active page key
   const currentTitle =
-    NAV_ITEMS.find(item => item.key === activePage)?.title ??
+    visibleNavItems.find(item => item.key === activePage)?.title ??
     'Access Authorization Form';
+
+  useEffect(() => {
+    fetch('/api/auth/me', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => setUserRole(data?.role || null))
+      .catch(() => setUserRole(null));
+  }, []);
 
   useEffect(() => {
     const currentPath = location.pathname;
@@ -73,7 +90,8 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
       currentPath.startsWith('/managers') ||
       currentPath.startsWith('/accounts') ||
       currentPath.startsWith('/dropdowns') ||
-      currentPath.startsWith('/manual-input')
+      currentPath.startsWith('/manual-input') ||
+      currentPath.startsWith('/audit-logs')
     ) {
       localStorage.setItem('adminLastRoute', currentPath);
     }
@@ -108,7 +126,7 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
       setLoggingOut(false);
       localStorage.removeItem('adminLastRoute');
       toast.success('Logged out successfully');
-      navigate('/');
+      navigate('/misadmin');
     }
   };
 
@@ -400,7 +418,7 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
           </div>
 
           <nav className="hdr-sb-nav">
-            {NAV_ITEMS.map(item => (
+                {visibleNavItems.map(item => (
               <button
                 key={item.key}
                 className={`hdr-sb-item${activePage === item.key ? ' is-active' : ''}`}

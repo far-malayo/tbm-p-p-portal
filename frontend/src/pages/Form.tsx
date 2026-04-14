@@ -25,6 +25,8 @@ interface OtherRequest {
   remarks: string;
 }
 
+
+
 interface AssociateForm {
   associateName: string;
   requesterEmail: string;
@@ -464,8 +466,9 @@ export default function Form() {
             <h3>REQUEST SUBMITTED</h3>
             <p>
               Your request has been saved with reference <strong>{submittedRequestId}</strong>.
-              If you entered an email address, a confirmation message has been sent there.
+              If you entered an email address, a confirmation message was attempted there.
             </p>
+            
             <p>
               You can use the tracker below to check whether your request is pending, approved,
               declined, or completed.

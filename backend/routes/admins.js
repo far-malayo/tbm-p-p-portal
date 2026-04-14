@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const auth = require('../middleware/auth');
 const bcrypt = require('bcrypt');
+const AuditLogService = require('../services/auditLog');
 
 // CREATE ADMIN
 router.post('/', async (req, res) => {
@@ -46,7 +47,32 @@ router.post('/', async (req, res) => {
       [name, email, username, hashedPassword, role || "admin"]
     );
 
-    res.status(201).json({ message: "Admin created", admin: result.rows[0] });
+    const newAdmin = result.rows[0];
+
+    // Log the admin creation
+    if (adminCount > 0) {
+      const token = req.cookies?.token;
+      const jwt = require("jsonwebtoken");
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      
+      await AuditLogService.logAction({
+        adminId: decoded.id,
+        action: 'CREATE',
+        entityType: 'admin',
+        entityId: newAdmin.id,
+        newValues: {
+          name: newAdmin.name,
+          email: newAdmin.email,
+          username: newAdmin.username,
+          role: newAdmin.role
+        },
+        ipAddress: req.clientIp,
+        userAgent: req.userAgent,
+        details: `Admin ${newAdmin.username} created`
+      });
+    }
+
+    res.status(201).json({ message: "Admin created", admin: newAdmin });
 
   } catch (err) {
     console.error(err);
@@ -99,7 +125,26 @@ router.put("/:id", async (req, res) => {
     params
   );
 
-  res.json({ message: "Admin updated", admin: result.rows[0] });
+  const updatedAdmin = result.rows[0];
+
+  // Log the admin update
+  await AuditLogService.logAction({
+    adminId: req.user.id,
+    action: 'UPDATE',
+    entityType: 'admin',
+    entityId: updatedAdmin.id,
+    newValues: {
+      name: updatedAdmin.name,
+      email: updatedAdmin.email,
+      username: updatedAdmin.username,
+      role: updatedAdmin.role
+    },
+    ipAddress: req.clientIp,
+    userAgent: req.userAgent,
+    details: `Admin ${updatedAdmin.username} updated`
+  });
+
+  res.json({ message: "Admin updated", admin: updatedAdmin });
 });
 
 // DELETE ADMIN (SUPERADMIN ONLY)
@@ -108,7 +153,34 @@ router.delete("/:id", async (req, res) => {
     return res.status(403).json({ error: "Forbidden" });
   }
 
+  // Get admin details before deletion for audit log
+  const adminResult = await pool.query(
+    `SELECT id, name, email, username FROM admins WHERE id = $1`,
+    [req.params.id]
+  );
+
+  const deletedAdmin = adminResult.rows[0];
+
   await pool.query(`DELETE FROM admins WHERE id = $1`, [req.params.id]);
+
+  // Log the admin deletion
+  if (deletedAdmin) {
+    await AuditLogService.logAction({
+      adminId: req.user.id,
+      action: 'DELETE',
+      entityType: 'admin',
+      entityId: deletedAdmin.id,
+      oldValues: {
+        name: deletedAdmin.name,
+        email: deletedAdmin.email,
+        username: deletedAdmin.username
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Admin ${deletedAdmin.username} deleted`
+    });
+  }
+
   res.json({ message: "Admin deleted" });
 });
 

@@ -4,6 +4,7 @@ const pool = require('../db');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const auth = require('../middleware/auth');
+const AuditLogService = require('../services/auditLog');
 
 // GET CURRENT USER
 router.get('/me', auth, async (req, res) => {
@@ -62,6 +63,22 @@ router.post('/login', async (req, res) => {
       sameSite: 'lax'
     });
 
+    // Log the login action
+    await AuditLogService.logAction({
+      adminId: admin.id,
+      action: 'LOGIN',
+      entityType: 'admin',
+      entityId: admin.id,
+      newValues: {
+        username: admin.username,
+        email: admin.email,
+        role: admin.role
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: 'Admin logged in successfully'
+    });
+
     // Return token + user so MISReview can store it in state
     res.json({
       message: 'Login successful',
@@ -82,7 +99,23 @@ router.post('/login', async (req, res) => {
 });
 
 // LOGOUT
-router.post('/logout', (req, res) => {
+router.post('/logout', auth, async (req, res) => {
+  try {
+    // Log the logout action
+    await AuditLogService.logAction({
+      adminId: req.user.id,
+      action: 'LOGOUT',
+      entityType: 'admin',
+      entityId: req.user.id,
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: 'Admin logged out'
+    });
+  } catch (err) {
+    console.error('Error logging logout:', err);
+    // Don't fail logout due to audit logging error
+  }
+
   res.clearCookie('token');
   res.json({ message: 'Logged out' });
 });

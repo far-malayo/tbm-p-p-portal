@@ -26,6 +26,13 @@ interface OtherRequest {
   remarks: string;
 }
 
+interface EmailStatus {
+  status: 'sent' | 'failed' | 'skipped';
+  recipient: string | null;
+  details?: string;
+  error?: string;
+}
+
 interface ManualForm {
   associateName: string;
   associateEmail: string;
@@ -70,6 +77,7 @@ export default function ManualAdminInput() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [submittedRequestId, setSubmittedRequestId] = useState('');
+  const [emailStatuses, setEmailStatuses] = useState<EmailStatus[]>([]);
 
   const [form, setForm] = useState<ManualForm>({
     associateName: '',
@@ -254,6 +262,7 @@ export default function ManualAdminInput() {
       );
 
       setSubmittedRequestId(res.data?.requestID || res.data?.request_id || '');
+      setEmailStatuses(Array.isArray(res.data?.emailStatuses) ? res.data.emailStatuses : []);
       toast.success('Record created successfully!');
       resetForm();
       setShowSuccess(true);
@@ -294,6 +303,18 @@ export default function ManualAdminInput() {
             <h2>Success</h2>
             <p>Record created successfully!</p>
             {submittedRequestId && <p><strong>Request ID:</strong> {submittedRequestId}</p>}
+            {emailStatuses.length > 0 && (
+              <div style={{ textAlign: 'left', margin: '12px 0', fontSize: '0.95rem' }}>
+                {emailStatuses.map((status, index) => (
+                  <p key={`${status.recipient || 'none'}-${index}`} style={{ margin: '6px 0' }}>
+                    <strong>Email {index + 1}:</strong>{' '}
+                    {status.status === 'sent' && `Sent to ${status.recipient}`}
+                    {status.status === 'skipped' && `Not sent${status.details ? ` - ${status.details}` : ''}`}
+                    {status.status === 'failed' && `Failed to send${status.error ? ` - ${status.error}` : ''}`}
+                  </p>
+                ))}
+              </div>
+            )}
             <button onClick={() => { setShowSuccess(false); resetForm(); }}>
               Create Another Record
             </button>
@@ -330,7 +351,6 @@ export default function ManualAdminInput() {
 
       <div className="form-container">
         <div className="card form-page">
-          <h2>Manually Input New Record</h2>
           <p>Create a new access request record manually. Fields marked with <span className="required-asterisk">*</span> are required.</p>
 
           <form

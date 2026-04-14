@@ -6,6 +6,7 @@ const nodemailer = require('nodemailer');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
 const auth = require('../middleware/auth');
+const AuditLogService = require('../services/auditLog');
 
 const transporter = nodemailer.createTransport({
   host: "mail.thebellevue.com",
@@ -21,6 +22,64 @@ const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'h
 const CREDENTIAL_ENCRYPTION_KEY = process.env.CREDENTIAL_ENCRYPTION_KEY || process.env.JWT_SECRET;
 
 let credentialEncryptionColumnEnsured = false;
+
+async function sendEmailWithAudit({
+  action,
+  entityType,
+  entityId,
+  recipient,
+  details,
+  mailOptions,
+  skipReason,
+  ipAddress,
+  userAgent,
+  adminId = null,
+}) {
+  if (!recipient) {
+    await AuditLogService.logAction({
+      adminId,
+      action: 'EMAIL_SKIPPED',
+      entityType,
+      entityId,
+      newValues: { recipient: null, skipReason: skipReason || 'recipient not provided' },
+      ipAddress,
+      userAgent,
+      details,
+    });
+
+    return { status: 'skipped', recipient: null, details };
+  }
+
+  try {
+    await transporter.sendMail(mailOptions);
+
+    await AuditLogService.logAction({
+      adminId,
+      action,
+      entityType,
+      entityId,
+      newValues: { recipient },
+      ipAddress,
+      userAgent,
+      details,
+    });
+
+    return { status: 'sent', recipient, details };
+  } catch (error) {
+    await AuditLogService.logAction({
+      adminId,
+      action: 'EMAIL_FAILED',
+      entityType,
+      entityId,
+      newValues: { recipient },
+      ipAddress,
+      userAgent,
+      details: `${details} - ${error.message}`,
+    });
+
+    return { status: 'failed', recipient, details, error: error.message };
+  }
+}
 
 function isBcryptHash(value) {
   return typeof value === 'string' && /^\$2[aby]\$\d{2}\$/.test(value);
@@ -130,9 +189,20 @@ async function loadPublicRequestById(id) {
   };
 }
 
-function sendRequesterCompletionEmail({ request, applications, others, credentials }) {
+async function sendRequesterCompletionEmail({ request, applications, others, credentials }, auditMeta = {}) {
   if (!request.requester_email) {
-    return Promise.resolve();
+    await AuditLogService.logAction({
+      adminId: auditMeta.adminId || null,
+      action: 'EMAIL_SKIPPED',
+      entityType: 'request',
+      entityId: request.request_id,
+      newValues: { recipient: null, skipReason: 'requester email not provided' },
+      ipAddress: auditMeta.ipAddress,
+      userAgent: auditMeta.userAgent,
+      details: `Requester completion email skipped for request ${request.request_id}`,
+    });
+
+    return { status: 'skipped', recipient: null };
   }
 
   const detailsLink = `${FRONTEND_BASE_URL}/request-details/${request.request_public_token}`;
@@ -167,43 +237,89 @@ function sendRequesterCompletionEmail({ request, applications, others, credentia
       `).join('')
     : '<tr><td colspan="3" style="padding:8px;border:1px solid #ddd;">No credentials recorded</td></tr>';
 
-  return transporter.sendMail({
-    from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
-    to: request.requester_email,
-    subject: `Your Request Has Been Completed (Ref: ${request.request_id})`,
-    html: `
-      <div style="max-width:720px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:24px;font-family:Arial,sans-serif;background:#f9f9f9;">
-        <div style="text-align:center;margin-bottom:20px;">
-          <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+  try {
+    await transporter.sendMail({
+      from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
+      to: request.requester_email,
+      subject: `Your Request Has Been Completed (Ref: ${request.request_id})`,
+      html: `
+        <div style="max-width:720px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:24px;font-family:Arial,sans-serif;background:#f9f9f9;">
+          <div style="text-align:center;margin-bottom:20px;">
+            <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
+          </div>
+          <h2 style="text-align:center;color:#333;">Request Completed</h2>
+          <p>Hello <b>${request.associate_name}</b>,</p>
+          <p>Your request <strong>${request.request_id}</strong> has been marked as completed.</p>
+          <p><strong>Status:</strong> ${statusLabel}</p>
+          <div style="text-align:center;margin:24px 0;">
+            <a href="${detailsLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">View Completed Request</a>
+          </div>
+          <h3 style="color:#333;">Request Summary</h3>
+          <p><strong>Department:</strong> ${request.department}</p>
+          <p><strong>Position:</strong> ${request.position}</p>
+          <p><strong>Manager:</strong> ${request.manager}</p>
+          <p><strong>Requested On:</strong> ${new Date(request.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+          <p><strong>Approved On:</strong> ${request.approval_date ? new Date(request.approval_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '-'}</p>
+          <p><strong>Completed On:</strong> ${request.completed_at ? new Date(request.completed_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '-'}</p>
+          <p><strong>Manager Remarks:</strong> ${request.manager_comment || '-'}</p>
+          <p><strong>MIS Remarks:</strong> ${request.mis_remarks || '-'}</p>
+          <p>Thank you,<br/>MIS Department</p>
         </div>
-        <h2 style="text-align:center;color:#333;">Request Completed</h2>
-        <p>Hello <b>${request.associate_name}</b>,</p>
-        <p>Your request <strong>${request.request_id}</strong> has been marked as completed.</p>
-        <p><strong>Status:</strong> ${statusLabel}</p>
+      `,
+      attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
+    });
 
-        <div style="text-align:center;margin:24px 0;">
-          <a href="${detailsLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">View Completed Request</a>
-          
-        </div>
+    await AuditLogService.logAction({
+      adminId: auditMeta.adminId || null,
+      action: 'EMAIL_SENT',
+      entityType: 'request',
+      entityId: request.request_id,
+      newValues: { recipient: request.requester_email },
+      ipAddress: auditMeta.ipAddress,
+      userAgent: auditMeta.userAgent,
+      details: `Requester completion email for request ${request.request_id}`,
+    });
 
-        <h3 style="color:#333;">Request Summary</h3>
-        <p><strong>Department:</strong> ${request.department}</p>
-        <p><strong>Position:</strong> ${request.position}</p>
-        <p><strong>Manager:</strong> ${request.manager}</p>
-        <p><strong>Requested On:</strong> ${new Date(request.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
-        <p><strong>Approved On:</strong> ${request.approval_date ? new Date(request.approval_date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '-'}</p>
-        <p><strong>Completed On:</strong> ${request.completed_at ? new Date(request.completed_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '-'}</p>
-        <p><strong>Manager Remarks:</strong> ${request.manager_comment || '-'}</p>
-        <p><strong>MIS Remarks:</strong> ${request.mis_remarks || '-'}</p>
+    return { status: 'sent', recipient: request.requester_email };
+  } catch (error) {
+    await AuditLogService.logAction({
+      adminId: auditMeta.adminId || null,
+      action: 'EMAIL_FAILED',
+      entityType: 'request',
+      entityId: request.request_id,
+      newValues: { recipient: request.requester_email },
+      ipAddress: auditMeta.ipAddress,
+      userAgent: auditMeta.userAgent,
+      details: `Requester completion email for request ${request.request_id} failed: ${error.message}`,
+    });
 
+    return { status: 'failed', recipient: request.requester_email, error: error.message };
+  }
+}
 
-
-        
-        <p>Thank you,<br/>MIS Department</p>
-      </div>
-    `,
-    attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
-  });
+async function logRepositoryAction(req, {
+  action,
+  entityType = 'request',
+  entityId,
+  details,
+  oldValues,
+  newValues,
+}) {
+  try {
+    await AuditLogService.logAction({
+      adminId: req.user?.id || null,
+      action,
+      entityType,
+      entityId,
+      oldValues,
+      newValues,
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details,
+    });
+  } catch (auditErr) {
+    console.error('Failed to write repository audit log:', auditErr);
+  }
 }
 
 // GET /api/requests/public/:token/status
@@ -349,17 +465,26 @@ router.post('/request/:token/decision', async (req, res) => {
       [status, comment, status === 'declined', numericId]
     );
 
+    const adminEmailStatuses = [];
     if (approved) {
-      try {
-        const adminResult = await pool.query(`SELECT id, email, name FROM admins`);
-        for (const admin of adminResult.rows) {
-          const adminToken = jwt.sign(
-            { requestID, adminId: admin.id },
-            process.env.JWT_SECRET,
-            { expiresIn: '100d' }
-          );
+      const adminResult = await pool.query(`SELECT id, email, name FROM admins`);
+      for (const admin of adminResult.rows) {
+        const adminToken = jwt.sign(
+          { requestID, adminId: admin.id },
+          process.env.JWT_SECRET,
+          { expiresIn: '100d' }
+        );
 
-          await transporter.sendMail({
+        adminEmailStatuses.push(await sendEmailWithAudit({
+          action: 'EMAIL_SENT',
+          entityType: 'request',
+          entityId: requestID,
+          recipient: admin.email,
+          adminId: null,
+          ipAddress: req.clientIp,
+          userAgent: req.userAgent,
+          details: `MIS approval notification email for request ${requestID}`,
+          mailOptions: {
             from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
             to: admin.email,
             subject: `Access Request Approved — Action Required (Ref: ${requestID})`,
@@ -379,19 +504,29 @@ router.post('/request/:token/decision', async (req, res) => {
               </div>
             `,
             attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
-          });
-        }
-      } catch (emailErr) {
-        console.error('Failed to send email to admins:', emailErr);
+          }
+        }));
       }
     }
+
+    await AuditLogService.logAction({
+      adminId: null,
+      action: approved ? 'APPROVE' : 'DECLINE',
+      entityType: 'request',
+      entityId: requestID,
+      oldValues: { status: currentStatus },
+      newValues: { status, manager_comment: comment },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Manager ${approved ? 'approved' : 'declined'} request ${requestID}`
+    });
 
     const updatedResult = await pool.query(
       `SELECT status, manager_comment FROM requests WHERE id = $1`,
       [numericId]
     );
 
-    res.json({ message: `Request has been ${status}`, ...updatedResult.rows[0] });
+    res.json({ message: `Request has been ${status}`, ...updatedResult.rows[0], emailStatuses: adminEmailStatuses });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });
@@ -540,11 +675,31 @@ router.post("/mis/:token/complete", async (req, res) => {
     try {
       const payload = await loadPublicRequestById(numericId);
       if (payload) {
-        await sendRequesterCompletionEmail(payload);
+        await sendRequesterCompletionEmail(payload, {
+          adminId: req.user?.id || null,
+          ipAddress: req.clientIp,
+          userAgent: req.userAgent,
+        });
       }
     } catch (emailErr) {
       console.error('Failed to send requester completion email:', emailErr);
     }
+
+    await AuditLogService.logAction({
+      adminId: req.user?.id || null,
+      action: 'COMPLETE',
+      entityType: 'request',
+      entityId: requestID,
+      oldValues: { status: currentStatus },
+      newValues: {
+        status: 'completed',
+        mis_personnel: Number(misPersonnel),
+        mis_remarks: remarks
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Request ${requestID} completed by MIS`
+    });
 
     res.json({ message: "Access successfully created" });
   } catch (err) {
@@ -930,6 +1085,31 @@ router.get("/requests/report", auth, async (req, res) => {
       params
     );
 
+    await logRepositoryAction(req, {
+      action: 'REPORT_GENERATED',
+      entityType: 'repository_report',
+      entityId: 'request-report',
+      details: 'Repository request report generated',
+      newValues: {
+        filters: {
+          departments: normalizedDepartments,
+          managers: normalizedManagers,
+          misPersonnel: normalizedMISPersonnel,
+          applications: normalizedApplications,
+          properties: normalizedProperties,
+          otherTypes: normalizedOtherTypes,
+          statuses: normalizedStatuses,
+          dateFrom,
+          dateTo,
+          remarks,
+          archived,
+          sortField,
+          sortOrder,
+        },
+        totalRecords: result.rows.length,
+      },
+    });
+
     res.json({ data: result.rows });
   } catch (err) {
     console.error(err);
@@ -964,6 +1144,14 @@ router.get("/requests/:id/details", auth, async (req, res) => {
        WHERE request_id = $1`,
       [id]
     );
+
+    await logRepositoryAction(req, {
+      action: 'VIEW',
+      entityType: 'request',
+      entityId: request.request_id || String(id),
+      details: `Viewed request record ${request.request_id || id}`,
+      newValues: { request_db_id: Number(id) },
+    });
 
     res.json({
       ...request,
@@ -1057,11 +1245,29 @@ router.put("/requests/:id/archive", auth, async (req, res) => {
   }
 
   try {
+    const beforeResult = await pool.query(
+      `SELECT request_id, archived FROM requests WHERE id = $1`,
+      [id]
+    );
+    if (!beforeResult.rows.length) return res.status(404).json({ error: 'Request not found' });
+
+    const before = beforeResult.rows[0];
+
     const result = await pool.query(
-      `UPDATE requests SET archived = $1 WHERE id = $2 RETURNING id`,
+      `UPDATE requests SET archived = $1 WHERE id = $2 RETURNING id, request_id, archived`,
       [archived, id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Request not found' });
+
+    await logRepositoryAction(req, {
+      action: archived ? 'ARCHIVE' : 'UNARCHIVE',
+      entityType: 'request',
+      entityId: result.rows[0].request_id || String(id),
+      details: `Request ${result.rows[0].request_id || id} ${archived ? 'archived' : 'unarchived'} from repository`,
+      oldValues: { archived: before.archived },
+      newValues: { archived: result.rows[0].archived },
+    });
+
     res.json({ message: `Request ${archived ? 'archived' : 'unarchived'} successfully` });
   } catch (err) {
     console.error(err);
@@ -1075,6 +1281,15 @@ router.delete("/requests/:id", auth, async (req, res) => {
   const client = await pool.connect();
 
   try {
+    const beforeResult = await client.query(
+      `SELECT request_id, status, archived FROM requests WHERE id = $1`,
+      [id]
+    );
+    if (!beforeResult.rows.length) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+    const before = beforeResult.rows[0];
+
     await client.query('BEGIN');
     await client.query(`DELETE FROM application_credentials WHERE request_id = $1`, [id]);
     await client.query(`DELETE FROM application_requests WHERE request_id = $1`, [id]);
@@ -1087,6 +1302,18 @@ router.delete("/requests/:id", auth, async (req, res) => {
     }
 
     await client.query('COMMIT');
+
+    await logRepositoryAction(req, {
+      action: 'DELETE',
+      entityType: 'request',
+      entityId: before.request_id || String(id),
+      details: `Deleted request record ${before.request_id || id} from repository`,
+      oldValues: {
+        status: before.status,
+        archived: before.archived,
+      },
+    });
+
     res.json({ message: 'Request deleted successfully' });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1094,6 +1321,60 @@ router.delete("/requests/:id", auth, async (req, res) => {
     res.status(500).json({ error: err.message });
   } finally {
     client.release();
+  }
+});
+
+// POST /api/requests/requests/:id/print
+router.post('/requests/:id/print', auth, async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    const result = await pool.query(
+      `SELECT request_id FROM requests WHERE id = $1`,
+      [id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+
+    const requestId = result.rows[0].request_id || String(id);
+
+    await logRepositoryAction(req, {
+      action: 'PRINT',
+      entityType: 'request',
+      entityId: requestId,
+      details: `Printed request record ${requestId} from repository`,
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/requests/requests/report/print
+router.post('/requests/report/print', auth, async (req, res) => {
+  const { totalRecords, selectedColumns, filters } = req.body || {};
+
+  try {
+    await logRepositoryAction(req, {
+      action: 'PRINT',
+      entityType: 'repository_report',
+      entityId: 'request-report',
+      details: 'Printed repository request report',
+      newValues: {
+        totalRecords: Number(totalRecords) || 0,
+        selectedColumns: Array.isArray(selectedColumns) ? selectedColumns : [],
+        filters: filters && typeof filters === 'object' ? filters : {},
+      },
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: err.message });
   }
 });
 
