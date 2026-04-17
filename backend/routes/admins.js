@@ -7,10 +7,10 @@ const AuditLogService = require('../services/auditLog');
 
 // CREATE ADMIN
 router.post('/', async (req, res) => {
-  const { name, email, username, password, role } = req.body;
+  const { name, email, username, password, role, property_employed } = req.body;
 
-  if (!name || !email || !username || !password) {
-    return res.status(400).json({ error: "name, email, username, and password are required" });
+  if (!name || !email || !username || !password || !property_employed) {
+    return res.status(400).json({ error: "name, email, username, password, and property employed are required" });
   }
 
   try {
@@ -41,10 +41,10 @@ router.post('/', async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const result = await pool.query(
-      `INSERT INTO admins (name, email, username, password, role)
-       VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, name, email, username, role, created_at`,
-      [name, email, username, hashedPassword, role || "admin"]
+      `INSERT INTO admins (name, email, username, password, role, property_employed)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, name, email, username, role, property_employed, created_at`,
+      [name, email, username, hashedPassword, role || "admin", property_employed]
     );
 
     const newAdmin = result.rows[0];
@@ -64,7 +64,8 @@ router.post('/', async (req, res) => {
           name: newAdmin.name,
           email: newAdmin.email,
           username: newAdmin.username,
-          role: newAdmin.role
+          role: newAdmin.role,
+          property_employed: newAdmin.property_employed
         },
         ipAddress: req.clientIp,
         userAgent: req.userAgent,
@@ -90,7 +91,7 @@ router.get("/", async (req, res) => {
   }
 
   const result = await pool.query(
-    `SELECT id, name, email, username, role, created_at FROM admins`
+    `SELECT id, name, email, username, role, property_employed, created_at FROM admins`
   );
 
   res.json(result.rows);
@@ -99,18 +100,18 @@ router.get("/", async (req, res) => {
 // UPDATE ADMIN
 router.put("/:id", async (req, res) => {
   const { id } = req.params;
-  const { name, email, username, password, role } = req.body;
+  const { name, email, username, password, role, property_employed } = req.body;
 
   if (req.user.role !== "superadmin" && req.user.id != id) {
     return res.status(403).json({ error: "You can only edit your own account" });
   }
 
   let passwordClause = "";
-  const params = [name, email, username, role || "admin"];
+  const params = [name, email, username, role || "admin", property_employed || ""];
 
   if (password) {
     const hashedPassword = await bcrypt.hash(password, 10);
-    passwordClause = ", password = $5";
+    passwordClause = ", password = $6";
     params.push(hashedPassword);
   }
 
@@ -119,9 +120,9 @@ router.put("/:id", async (req, res) => {
 
   const result = await pool.query(
     `UPDATE admins
-     SET name = $1, email = $2, username = $3, role = $4${passwordClause}
+     SET name = $1, email = $2, username = $3, role = $4, property_employed = $5${passwordClause}
      WHERE id = $${idIndex}
-     RETURNING id, name, email, username, role, created_at`,
+     RETURNING id, name, email, username, role, property_employed, created_at`,
     params
   );
 
@@ -137,7 +138,8 @@ router.put("/:id", async (req, res) => {
       name: updatedAdmin.name,
       email: updatedAdmin.email,
       username: updatedAdmin.username,
-      role: updatedAdmin.role
+      role: updatedAdmin.role,
+      property_employed: updatedAdmin.property_employed
     },
     ipAddress: req.clientIp,
     userAgent: req.userAgent,
@@ -155,7 +157,7 @@ router.delete("/:id", async (req, res) => {
 
   // Get admin details before deletion for audit log
   const adminResult = await pool.query(
-    `SELECT id, name, email, username FROM admins WHERE id = $1`,
+    `SELECT id, name, email, username, property_employed FROM admins WHERE id = $1`,
     [req.params.id]
   );
 
@@ -173,7 +175,8 @@ router.delete("/:id", async (req, res) => {
       oldValues: {
         name: deletedAdmin.name,
         email: deletedAdmin.email,
-        username: deletedAdmin.username
+        username: deletedAdmin.username,
+        property_employed: deletedAdmin.property_employed
       },
       ipAddress: req.clientIp,
       userAgent: req.userAgent,

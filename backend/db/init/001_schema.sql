@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS admins (
 	username TEXT NOT NULL UNIQUE,
 	password TEXT NOT NULL,
 	role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'superadmin')),
+	property_employed TEXT,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -15,6 +16,7 @@ CREATE TABLE IF NOT EXISTS manager_emails (
 	department TEXT NOT NULL,
 	managername TEXT NOT NULL,
 	email TEXT NOT NULL,
+	property_employed TEXT,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	CONSTRAINT uq_manager_emails_department_email UNIQUE (department, email)
 );
@@ -24,6 +26,7 @@ CREATE TABLE IF NOT EXISTS requests (
 	request_id TEXT NOT NULL UNIQUE,
 	associate_name TEXT NOT NULL,
 	department TEXT NOT NULL,
+	property_employed TEXT,
 	position TEXT NOT NULL,
 	date_hired DATE,
 	manager TEXT NOT NULL,
@@ -68,11 +71,30 @@ CREATE TABLE IF NOT EXISTS application_credentials (
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS request_forwardings (
+	id BIGSERIAL PRIMARY KEY,
+	request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+	from_admin_id BIGINT NOT NULL REFERENCES admins(id) ON DELETE RESTRICT,
+	to_admin_id BIGINT NOT NULL REFERENCES admins(id) ON DELETE RESTRICT,
+	to_property_employed TEXT,
+	forward_scope TEXT NOT NULL DEFAULT 'whole' CHECK (forward_scope IN ('whole', 'selected')),
+	selected_applications TEXT[] NOT NULL DEFAULT '{}',
+	selected_others TEXT[] NOT NULL DEFAULT '{}',
+	forward_message TEXT,
+	return_message TEXT,
+	returned_by_admin_id BIGINT REFERENCES admins(id) ON DELETE SET NULL,
+	status TEXT NOT NULL DEFAULT 'forwarded' CHECK (status IN ('forwarded', 'returned')),
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	returned_at TIMESTAMPTZ
+);
+
 CREATE INDEX IF NOT EXISTS idx_admins_username ON admins(username);
 CREATE INDEX IF NOT EXISTS idx_admins_role ON admins(role);
+CREATE INDEX IF NOT EXISTS idx_admins_property_employed ON admins(property_employed);
 
 CREATE INDEX IF NOT EXISTS idx_manager_emails_department ON manager_emails(department);
 CREATE INDEX IF NOT EXISTS idx_manager_emails_email ON manager_emails(email);
+CREATE INDEX IF NOT EXISTS idx_manager_emails_property_employed ON manager_emails(property_employed);
 
 CREATE INDEX IF NOT EXISTS idx_requests_request_id ON requests(request_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_public_token ON requests(request_public_token);
@@ -88,6 +110,10 @@ CREATE INDEX IF NOT EXISTS idx_other_requests_request_id ON other_requests(reque
 CREATE INDEX IF NOT EXISTS idx_other_requests_type ON other_requests(type);
 
 CREATE INDEX IF NOT EXISTS idx_application_credentials_request_id ON application_credentials(request_id);
+CREATE INDEX IF NOT EXISTS idx_request_forwardings_request_id ON request_forwardings(request_id);
+CREATE INDEX IF NOT EXISTS idx_request_forwardings_to_admin_id ON request_forwardings(to_admin_id);
+CREATE INDEX IF NOT EXISTS idx_request_forwardings_to_property_employed ON request_forwardings(to_property_employed);
+CREATE INDEX IF NOT EXISTS idx_request_forwardings_status ON request_forwardings(status);
 
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
@@ -106,6 +132,8 @@ EXECUTE FUNCTION set_updated_at();
 
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS requester_email TEXT;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS request_public_token TEXT;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS property_employed TEXT;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS property_employed TEXT;
 
 UPDATE requests
 SET request_public_token = encode(gen_random_bytes(32), 'hex')
@@ -126,6 +154,13 @@ ALTER TABLE requests
 
 ALTER TABLE requests
 	ADD COLUMN IF NOT EXISTS credentials_done BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE requests
+	ADD COLUMN IF NOT EXISTS forwarding_status TEXT NOT NULL DEFAULT 'none'
+	CHECK (forwarding_status IN ('none', 'forwarded', 'returned'));
+
+ALTER TABLE requests
+	ADD COLUMN IF NOT EXISTS original_mis_personnel BIGINT REFERENCES admins(id) ON DELETE SET NULL;
 
 -- AUDIT LOGS TABLE
 CREATE TABLE IF NOT EXISTS audit_logs (

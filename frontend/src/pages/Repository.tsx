@@ -15,13 +15,6 @@ import ExcelJS from "exceljs";
 
 interface Application { application: string; permission: string; remarks: string; }
 interface Other       { type: string; remarks: string; }
-interface Credential  {
-  id: number;
-  application: string;
-  username: string;
-  password: string | null;
-  has_password?: boolean;
-}
 
 interface Request {
   id?: number;
@@ -38,11 +31,10 @@ interface Request {
   manager_comment?: string;
   approval_date?: string;
   mis_name?: string;
+  mis_personnel_names?: string[];
   mis_remarks?: string;
   completed_at?: string;
-  credentials?: Credential[];
   input_source?: string;
-  credentials_done?: boolean;
   date_hired?: string;
 }
 
@@ -126,12 +118,15 @@ export default function Repository() {
   const [filterAccess, setFilterAccess]           = useState<string[]>([]);
   const [filterDepartment, setFilterDepartment]   = useState<string[]>([]);
   const [filterDate, setFilterDate]               = useState<string[]>([]);
+  const [filterSource, setFilterSource]           = useState<"" | "manual" | "form">("");
+  const [filterMISPersonnel, setFilterMISPersonnel] = useState<string[]>([]);
   const [filterArchived, setFilterArchived]       = useState(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(true);
 
   const [accessOptions, setAccessOptions]         = useState<string[]>([]);
   const [departmentOptions, setDepartmentOptions] = useState<string[]>([]);
   const [dateOptions, setDateOptions]             = useState<string[]>([]);
+  const [misPersonnelOptions, setMisPersonnelOptions] = useState<string[]>([]);
 
   const [showReportBuilder, setShowReportBuilder] = useState(false);
   const [reportRows, setReportRows]               = useState<ReportRow[]>([]);
@@ -197,10 +192,6 @@ export default function Repository() {
   const [requestToDelete, setRequestToDelete]   = useState<Request | null>(null);
   const [showArchiveModal, setShowArchiveModal] = useState(false);
   const [requestToArchive, setRequestToArchive] = useState<Request | null>(null);
-  const [showPasswordPrompt, setShowPasswordPrompt] = useState(false);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [revealingPassword, setRevealingPassword] = useState(false);
-  const [credentialToReveal, setCredentialToReveal] = useState<Credential | null>(null);
 
   // Track loading state for the "Review Request" button individually
   const [generatingToken, setGeneratingToken] = useState(false);
@@ -212,6 +203,20 @@ export default function Repository() {
     const d = new Date(val);
     return isNaN(d.getTime()) ? val
       : d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  };
+
+  const getSubmittedViaLabel = (source?: string) => {
+    const normalized = String(source || '').trim().toLowerCase();
+
+    if (normalized === 'manual' || normalized === 'manual input') {
+      return 'Manual Input';
+    }
+
+    if (normalized === 'form' || normalized === 'system' || normalized === 'public' || normalized === 'public form' || normalized === '') {
+      return 'Public Form';
+    }
+
+    return source || 'Public Form';
   };
 
   const totalPages  = Math.ceil(totalRecords / recordsPerPage);
@@ -228,6 +233,8 @@ export default function Repository() {
           filterAccess: filterAccess.join(","),
           filterDepartment: filterDepartment.join(","),
           filterDate: filterDate.join(","),
+          filterMISPersonnel: filterMISPersonnel.join(","),
+          filterSource,
           archived: filterArchived,
         },
         withCredentials: true,
@@ -248,6 +255,7 @@ export default function Repository() {
       setAccessOptions(res.data.accessTypes);
       setDepartmentOptions(res.data.departments);
       setDateOptions(res.data.dates);
+      setMisPersonnelOptions(Array.isArray(res.data?.misPersonnel) ? res.data.misPersonnel : []);
     } catch {
       /* silent */
     }
@@ -265,7 +273,7 @@ export default function Repository() {
   };
 
   useEffect(() => { fetchRequests(); },
-    [currentPage, search, sortField, sortOrder, filterAccess, filterDepartment, filterDate, filterArchived]);
+    [currentPage, search, sortField, sortOrder, filterAccess, filterDepartment, filterDate, filterMISPersonnel, filterSource, filterArchived]);
 
   useEffect(() => {
     fetchFilterOptions();
@@ -393,52 +401,6 @@ export default function Repository() {
     }
   };
 
-  const handlePromptRevealPassword = (credential: Credential) => {
-    setCredentialToReveal(credential);
-    setAdminPassword("");
-    setShowPasswordPrompt(true);
-  };
-
-  const handleRevealPassword = async () => {
-    if (!selectedRequest?.id || !credentialToReveal) return;
-
-    if (!adminPassword.trim()) {
-      toast.error("Please enter your admin password");
-      return;
-    }
-
-    setRevealingPassword(true);
-    try {
-      const res = await axios.post(
-        `/api/requests/requests/${selectedRequest.id}/credentials/${credentialToReveal.id}/reveal`,
-        { adminPassword },
-        { withCredentials: true }
-      );
-
-      const revealedPassword = res.data?.password ?? null;
-      setSelectedRequest((prev) => {
-        if (!prev?.credentials) return prev;
-        return {
-          ...prev,
-          credentials: prev.credentials.map((cred) =>
-            cred.id === credentialToReveal.id
-              ? { ...cred, password: revealedPassword }
-              : cred
-          ),
-        };
-      });
-
-      toast.success("Password revealed");
-      setShowPasswordPrompt(false);
-      setCredentialToReveal(null);
-      setAdminPassword("");
-    } catch (err: any) {
-      toast.error(err.response?.data?.error || "Failed to reveal password");
-    } finally {
-      setRevealingPassword(false);
-    }
-  };
-
   // ── Helpers ──────────────────────────────────────────────────
   const handleSort = (field: SortField) => {
     if (sortField === field) setSortOrder(sortOrder === "asc" ? "desc" : "asc");
@@ -482,13 +444,15 @@ export default function Repository() {
   const clearSearch     = () => { setSearch(""); setCurrentPage(1); };
   const clearAllFilters = () => {
     setSearch(""); setFilterAccess([]); setFilterDepartment([]);
-    setFilterDate([]); setFilterArchived(false); setCurrentPage(1);
+    setFilterDate([]); setFilterSource(""); setFilterMISPersonnel([]); setFilterArchived(false); setCurrentPage(1);
     closeOpenDropdowns(".rp-filters .rp-multi-dropdown[open]");
   };
-  const clearFilter = (field: "access" | "department" | "date" | "archived") => {
+  const clearFilter = (field: "access" | "department" | "date" | "misPersonnel" | "source" | "archived") => {
     if (field === "access")     setFilterAccess([]);
     if (field === "department") setFilterDepartment([]);
     if (field === "date")       setFilterDate([]);
+    if (field === "misPersonnel") setFilterMISPersonnel([]);
+    if (field === "source")     setFilterSource("");
     if (field === "archived")   setFilterArchived(false);
     setCurrentPage(1);
   };
@@ -510,6 +474,8 @@ export default function Repository() {
     ...(filterAccess.length     ? [{ key: "access",      label: "Requested Access", value: filterAccess.join(", "),     clearAction: () => clearFilter("access") }]     : []),
     ...(filterDepartment.length ? [{ key: "department",  label: "Department",       value: filterDepartment.join(", "), clearAction: () => clearFilter("department") }] : []),
     ...(filterDate.length       ? [{ key: "date",        label: "Request Date",     value: filterDate.join(", "),       clearAction: () => clearFilter("date") }]       : []),
+    ...(filterMISPersonnel.length ? [{ key: "misPersonnel", label: "MIS Personnel", value: filterMISPersonnel.join(", "), clearAction: () => clearFilter("misPersonnel") }] : []),
+    ...(filterSource ? [{ key: "source", label: "Submitted Via", value: getSubmittedViaLabel(filterSource), clearAction: () => clearFilter("source") }] : []),
     ...(filterArchived   ? [{ key: "archived",    label: "Status",           value: "Archived",       clearAction: () => clearFilter("archived") }]   : []),
   ];
 
@@ -520,7 +486,7 @@ export default function Repository() {
     />
   );
 
-  const hasFilters = !!(search || filterAccess.length || filterDepartment.length || filterDate.length || filterArchived);
+  const hasFilters = !!(search || filterAccess.length || filterDepartment.length || filterDate.length || filterMISPersonnel.length || filterSource || filterArchived);
 
   const reportColumns: { key: ReportColumnKey; label: string; getValue: (row: ReportRow) => string }[] = [
     { key: "request_id", label: "Request ID", getValue: (row) => row.request_id || "-" },
@@ -1146,6 +1112,26 @@ export default function Repository() {
                 </details>
               </div>
               <div className="rp-filter-group">
+                <label>MIS Personnel</label>
+                <details className="rp-multi-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {getMultiFilterLabel(filterMISPersonnel)}
+                  </summary>
+                  <div className="rp-multi-check-list">
+                    {misPersonnelOptions.map((opt) => (
+                      <label key={opt} className="rp-multi-check-item">
+                        <input
+                          type="checkbox"
+                          checked={filterMISPersonnel.includes(opt)}
+                          onChange={() => toggleRepositoryFilterOption(opt, setFilterMISPersonnel)}
+                        />
+                        <span>{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
                 <label>Request Date</label>
                 <details className="rp-multi-dropdown">
                   <summary className="rp-filter-select rp-multi-dropdown-summary">
@@ -1162,6 +1148,49 @@ export default function Repository() {
                         <span>{opt}</span>
                       </label>
                     ))}
+                  </div>
+                </details>
+              </div>
+              <div className="rp-filter-group">
+                <label>Submitted Via</label>
+                <details className="rp-multi-dropdown rp-single-dropdown">
+                  <summary className="rp-filter-select rp-multi-dropdown-summary">
+                    {filterSource ? getSubmittedViaLabel(filterSource) : "All"}
+                  </summary>
+                  <div className="rp-single-option-list">
+                    <button
+                      type="button"
+                      className={`rp-single-option ${filterSource === "" ? "active" : ""}`}
+                      onClick={() => {
+                        setFilterSource("");
+                        setCurrentPage(1);
+                        closeOpenDropdowns(".rp-filters .rp-single-dropdown[open]");
+                      }}
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      className={`rp-single-option ${filterSource === "manual" ? "active" : ""}`}
+                      onClick={() => {
+                        setFilterSource("manual");
+                        setCurrentPage(1);
+                        closeOpenDropdowns(".rp-filters .rp-single-dropdown[open]");
+                      }}
+                    >
+                      Manual Input
+                    </button>
+                    <button
+                      type="button"
+                      className={`rp-single-option ${filterSource === "form" ? "active" : ""}`}
+                      onClick={() => {
+                        setFilterSource("form");
+                        setCurrentPage(1);
+                        closeOpenDropdowns(".rp-filters .rp-single-dropdown[open]");
+                      }}
+                    >
+                      Public Form
+                    </button>
                   </div>
                 </details>
               </div>
@@ -1212,13 +1241,15 @@ export default function Repository() {
                   <th onClick={() => handleSort("department")}>Department <SortIcon field="department" /></th>
                   <th onClick={() => handleSort("position")}>Position <SortIcon field="position" /></th>
                   <th>Requested Access</th>
+                  <th>MIS Personnel</th>
+                  <th>Submitted Via</th>
                   <th onClick={() => handleSort("created_at")}>Date Submitted <SortIcon field="created_at" /></th>
                   <th onClick={() => handleSort("status")}>Status <SortIcon field="status" /></th>
                 </tr>
               </thead>
               <tbody>
                 {requests.length === 0 ? (
-                  <tr><td colSpan={7} className="rp-empty-row">No records found.</td></tr>
+                  <tr><td colSpan={9} className="rp-empty-row">No records found.</td></tr>
                 ) : (
                   requests.map(req => (
                     <tr key={req.id}>
@@ -1237,6 +1268,8 @@ export default function Repository() {
                           ...(req.others?.map(o => `Other: ${o.type}`) ?? []),
                         ].join(", ")}
                       </td>
+                      <td>{(req.mis_personnel_names?.length ? req.mis_personnel_names : (req.mis_name ? [req.mis_name] : [])).join(", ") || "-"}</td>
+                      <td>{getSubmittedViaLabel(req.input_source)}</td>
                       <td>{formatDate(req.created_at)}</td>
                       <td>
                         <span className={`rp-status-pill ${req.status.toLowerCase()}`}>
@@ -1671,14 +1704,14 @@ export default function Repository() {
                   <div><strong>Position</strong><p>{selectedRequest.position}</p></div>
                   {selectedRequest.date_hired && <div><strong>Date Hired</strong><p>{formatDate(selectedRequest.date_hired)}</p></div>}
                   <div><strong>Date Submitted</strong><p>{formatDate(selectedRequest.created_at)}</p></div>
-                  <div><strong>Submitted Via</strong><p>{selectedRequest.input_source === 'manual' ? 'Manual Input' : 'System'}</p></div>
+                  <div><strong>Submitted Via</strong><p>{getSubmittedViaLabel(selectedRequest.input_source)}</p></div>
                   <div><strong>Status</strong>
                     <p><span className={`rp-status-pill ${selectedRequest.status.toLowerCase()}`}>{selectedRequest.status}</span></p>
                   </div>
                   {selectedRequest.manager       && <div><strong>Manager</strong><p>{selectedRequest.manager}</p></div>}
                   {selectedRequest.manager_comment && <div><strong>Manager Comment</strong><p>{selectedRequest.manager_comment}</p></div>}
                   {selectedRequest.approval_date && <div><strong>Manager Decision Date</strong><p>{formatDate(selectedRequest.approval_date)}</p></div>}
-                  {selectedRequest.mis_name      && <div><strong>MIS Personnel</strong><p>{selectedRequest.mis_name}</p></div>}
+                  {(selectedRequest.mis_personnel_names?.length || selectedRequest.mis_name) && <div><strong>MIS Personnel</strong><p>{(selectedRequest.mis_personnel_names?.length ? selectedRequest.mis_personnel_names : (selectedRequest.mis_name ? [selectedRequest.mis_name] : [])).join(', ')}</p></div>}
                   {selectedRequest.mis_remarks   && <div><strong>MIS Remarks</strong><p>{selectedRequest.mis_remarks}</p></div>}
                   {selectedRequest.completed_at  && <div><strong>Completed At</strong><p>{formatDate(selectedRequest.completed_at)}</p></div>}
                 </div>
@@ -1711,36 +1744,6 @@ export default function Repository() {
                   </>
                 )}
 
-                {selectedRequest.credentials && selectedRequest.credentials.length > 0 && (
-                  <>
-                    <h3 className="rp-modal-sub">Application Credentials</h3>
-                    <table className="rp-modal-table">
-                      <thead><tr><th>Application</th><th>Username</th><th>Password</th></tr></thead>
-                      <tbody>
-                        {selectedRequest.credentials.map((c, i) => (
-                          <tr key={c.id ?? i}>
-                            <td>{c.application}</td>
-                            <td>{c.username || "-"}</td>
-                            <td>
-                              {c.password ? (
-                                <span>{c.password}</span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="rp-reveal-password-btn"
-                                  disabled={!c.has_password}
-                                  onClick={() => handlePromptRevealPassword(c)}
-                                >
-                                  {c.has_password ? "Reveal Password" : "Not set"}
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </>
-                )}
               </>
             ) : null}
 
@@ -1768,45 +1771,6 @@ export default function Repository() {
                 onClick={() => { setShowModal(false); setSelectedRequest(null); }}
               >
                 Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showPasswordPrompt && credentialToReveal && (
-        <div className="rp-confirm-overlay" onClick={() => { setShowPasswordPrompt(false); setCredentialToReveal(null); }}>
-          <div className="rp-confirm-modal" onClick={e => e.stopPropagation()}>
-            <h3>Confirm Identity</h3>
-            <p>Re-enter your admin password to reveal the credential password.</p>
-            <input
-              type="password"
-              className="rp-password-prompt-input"
-              placeholder="Admin password"
-              value={adminPassword}
-              onChange={(e) => setAdminPassword(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleRevealPassword();
-                }
-              }}
-              autoFocus
-            />
-            <div className="rp-confirm-actions" style={{ marginTop: "12px" }}>
-              <button className="rp-confirm-yes" onClick={handleRevealPassword} disabled={revealingPassword}>
-                {revealingPassword ? "Verifying..." : "Reveal"}
-              </button>
-              <button
-                className="rp-confirm-no"
-                onClick={() => {
-                  setShowPasswordPrompt(false);
-                  setCredentialToReveal(null);
-                  setAdminPassword("");
-                }}
-                disabled={revealingPassword}
-              >
-                Cancel
               </button>
             </div>
           </div>

@@ -55,8 +55,36 @@ const PORT = process.env.PORT || 5000;
 
 async function ensureSchemaCompatibility() {
   await pool.query('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+  await pool.query('ALTER TABLE admins ADD COLUMN IF NOT EXISTS property_employed TEXT;');
+  await pool.query('ALTER TABLE manager_emails ADD COLUMN IF NOT EXISTS property_employed TEXT;');
   await pool.query('ALTER TABLE requests ADD COLUMN IF NOT EXISTS requester_email TEXT;');
   await pool.query('ALTER TABLE requests ADD COLUMN IF NOT EXISTS request_public_token TEXT;');
+  await pool.query('ALTER TABLE requests ADD COLUMN IF NOT EXISTS property_employed TEXT;');
+  await pool.query('ALTER TABLE requests ADD COLUMN IF NOT EXISTS manager_comment TEXT;');
+  await pool.query("ALTER TABLE requests ADD COLUMN IF NOT EXISTS forwarding_status TEXT NOT NULL DEFAULT 'none' CHECK (forwarding_status IN ('none', 'forwarded', 'returned'));");
+  await pool.query('ALTER TABLE requests ADD COLUMN IF NOT EXISTS original_mis_personnel BIGINT REFERENCES admins(id) ON DELETE SET NULL;');
+  await pool.query(`CREATE TABLE IF NOT EXISTS request_forwardings (
+    id BIGSERIAL PRIMARY KEY,
+    request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+    from_admin_id BIGINT NOT NULL REFERENCES admins(id) ON DELETE RESTRICT,
+    to_admin_id BIGINT NOT NULL REFERENCES admins(id) ON DELETE RESTRICT,
+    to_property_employed TEXT,
+    forward_scope TEXT NOT NULL DEFAULT 'whole' CHECK (forward_scope IN ('whole', 'selected')),
+    selected_applications TEXT[] NOT NULL DEFAULT '{}',
+    selected_others TEXT[] NOT NULL DEFAULT '{}',
+    forward_message TEXT,
+    return_message TEXT,
+    returned_by_admin_id BIGINT REFERENCES admins(id) ON DELETE SET NULL,
+    status TEXT NOT NULL DEFAULT 'forwarded' CHECK (status IN ('forwarded', 'returned')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    returned_at TIMESTAMPTZ
+  );`);
+  await pool.query('ALTER TABLE request_forwardings ADD COLUMN IF NOT EXISTS to_property_employed TEXT;');
+  await pool.query('ALTER TABLE request_forwardings ADD COLUMN IF NOT EXISTS returned_by_admin_id BIGINT REFERENCES admins(id) ON DELETE SET NULL;');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_request_forwardings_request_id ON request_forwardings(request_id);');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_request_forwardings_to_admin_id ON request_forwardings(to_admin_id);');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_request_forwardings_to_property_employed ON request_forwardings(to_property_employed);');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_request_forwardings_status ON request_forwardings(status);');
   await pool.query("UPDATE requests SET request_public_token = encode(gen_random_bytes(32), 'hex') WHERE request_public_token IS NULL;");
   await pool.query("ALTER TABLE requests ALTER COLUMN request_public_token SET DEFAULT encode(gen_random_bytes(32), 'hex');");
   await pool.query('ALTER TABLE requests ALTER COLUMN request_public_token SET NOT NULL;');

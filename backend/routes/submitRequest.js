@@ -18,14 +18,6 @@ const transporter = nodemailer.createTransport({
 
 const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
 
-function buildStatusLink(requestPublicToken) {
-  return `${FRONTEND_BASE_URL}/request-status/${requestPublicToken}`;
-}
-
-function buildDetailsLink(requestPublicToken) {
-  return `${FRONTEND_BASE_URL}/request-details/${requestPublicToken}`;
-}
-
 async function sendEmailWithAudit({
   action,
   emailType,
@@ -99,6 +91,7 @@ router.post('/', async (req, res) => {
   const {
     associateName,
     department,
+    propertyEmployed,
     position,
     dateHired,
     requesterEmail,
@@ -159,10 +152,10 @@ router.post('/', async (req, res) => {
 
     const insertResult = await client.query(
       `INSERT INTO requests
-         (request_id, associate_name, department, position, date_hired, manager, requester_email)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+         (request_id, associate_name, department, property_employed, position, date_hired, manager, requester_email, input_source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id, request_public_token`,
-      [requestID, associateName, department, position, dateHired, managerName, normalizedRequesterEmail || null]
+      [requestID, associateName, department, propertyEmployed || null, position, dateHired, managerName, normalizedRequesterEmail || null, 'form']
     );
 
     const parentId = insertResult.rows[0].id;
@@ -190,8 +183,6 @@ router.post('/', async (req, res) => {
 
     await Promise.all([...appInserts, ...otherInserts]);
 
-    const statusTrackerLink = buildStatusLink(requestPublicToken);
-    const completedRequestLink = buildDetailsLink(requestPublicToken);
     const emailStatuses = [];
 
     emailStatuses.push(await sendEmailWithAudit({
@@ -216,12 +207,10 @@ router.post('/', async (req, res) => {
             <h2 style="text-align:center;color:#333;">Request Submitted</h2>
             <p>Hello <b>${associateName}</b>,</p>
             <p>Your access authorization request has been submitted successfully.</p>
-            <p><strong>Request ID:</strong> ${requestID}</p>
-            <div style="text-align:center;margin:30px 0;">
-              <a href="${statusTrackerLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
-                Track Request Status
-              </a>
+            <div style="margin:18px 0;padding:14px 16px;border-radius:10px;background:#fff4d6;border:1px solid #c99b2d;color:#6d4f00;font-weight:700;text-align:center;letter-spacing:0.6px;text-transform:uppercase;">
+              Current Status: Pending Manager Review
             </div>
+            <p><strong>Request ID:</strong> ${requestID}</p>
             <p>Thank you,<br/>MIS Department</p>
           </div>
         `,
@@ -294,6 +283,7 @@ router.post('/', async (req, res) => {
       newValues: {
         associate_name: associateName,
         department,
+        property_employed: propertyEmployed || null,
         position,
         date_hired: dateHired || null,
         manager: managerName,
@@ -310,8 +300,6 @@ router.post('/', async (req, res) => {
     res.json({
       message: 'Request saved successfully',
       requestID,
-      statusTrackerLink,
-      completedRequestLink,
       emailStatuses,
     });
 

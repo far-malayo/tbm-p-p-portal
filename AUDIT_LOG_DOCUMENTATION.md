@@ -46,8 +46,10 @@ CREATE TABLE audit_logs (
 
 **Query Parameters:**
 - `adminId` (number, optional): Filter by admin ID
-- `entityType` (string, optional): Filter by entity type
-- `action` (string, optional): Filter by action
+- `adminName` (string, optional): Filter by one or more admin names, or `System`
+- `entityType` (string, optional): Filter by one or more entity types
+- `action` (string, optional): Filter by one or more actions
+- `search` (string, optional): Search across actions, entities, admin names, IPs, details, and JSON payloads
 - `startDate` (ISO date string, optional): Filter logs from this date onwards
 - `endDate` (ISO date string, optional): Filter logs up to this date
 - `limit` (number, default: 100, max: 500): Number of records to return

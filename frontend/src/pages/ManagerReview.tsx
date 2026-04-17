@@ -4,6 +4,7 @@ import 'react-toastify/dist/ReactToastify.css';
 import "../design/Global.css";
 import "../design/ManagerReview.css"
 import "../design/PublicRequest.css";
+import "../design/AdminReview.css";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import { useParams } from "react-router-dom";
@@ -25,6 +26,7 @@ interface Request {
   request_id: string;
   associate_name: string;
   department: string;
+  property_employed?: string;
   position: string;
   date_hired: string;
   manager: string;
@@ -34,6 +36,7 @@ interface Request {
   status?: 'approved' | 'declined' | 'completed' | null;
   manager_comment?: string;
   approval_date: string;
+  completed_at?: string;
 }
 
 export default function ManagerReview() {
@@ -150,18 +153,167 @@ export default function ManagerReview() {
     return null;
   }
 
+  const statusLabel = (request.status ?? 'pending').toUpperCase();
+  const statusClass = (request.status ?? 'pending').toLowerCase();
+
+  if (request.status === 'approved') {
+    const approvedSteps = [
+      {
+        key: 'next',
+        label: 'Next',
+        title: 'Waiting for MIS completion',
+        description: 'The request is now queued for MIS processing and completion.',
+        detail: `Manager approved on ${formatDate(request.approval_date || request.created_at)}`,
+        tone: 'forward',
+      },
+    ];
+
+    return (
+      <div className="public-request-shell">
+        <Header />
+        <main className="public-request-main">
+          <div className="public-request-card admin-review-card">
+            <div className="public-request-head">
+              <div>
+                <div className="public-request-kicker">Manager approved request</div>
+                <h1 className="public-request-title">Access Authorization Review</h1>
+              </div>
+              <div className={`public-status-pill ${statusClass}`}>{statusLabel}</div>
+            </div>
+
+            <section className="admin-review-section">
+              <h3>Associate Information</h3>
+              <div className="admin-review-grid">
+                <strong>Request ID</strong>
+                <span>{request.request_id}</span>
+                <strong>Request Date</strong>
+                <span>{formatDate(request.created_at)}</span>
+                <strong>Associate Name</strong>
+                <span>{request.associate_name}</span>
+                <strong>Department</strong>
+                <span>{request.department}</span>
+                <strong>Property Employed</strong>
+                <span>{request.property_employed || '-'}</span>
+                <strong>Position</strong>
+                <span>{request.position}</span>
+                <strong>Date Hired</strong>
+                <span>{formatDate(request.date_hired)}</span>
+                <strong>Manager Name</strong>
+                <span>{request.manager}</span>
+              </div>
+            </section>
+
+            <section className="admin-review-section">
+              <h3>Process History</h3>
+              <div className="mis-history-timeline">
+                {approvedSteps.map((step) => (
+                  <div key={step.key} className={`mis-history-step mis-history-step--${step.tone}`}>
+                    <div className="mis-history-marker" aria-hidden="true" />
+                    <div className="mis-history-card">
+                      <div className="mis-history-head">
+                        <span className="mis-history-label">{step.label}</span>
+                        <span className="mis-history-detail">{step.detail}</span>
+                      </div>
+                      <h4>{step.title}</h4>
+                      <p>{step.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (request.status === 'completed') {
+    const completedSteps = [
+      {
+        key: 'next',
+        label: 'Next',
+        title: 'Queued for MIS completion',
+        description: 'The request proceeded to MIS after manager approval.',
+        detail: `Manager approved on ${formatDate(request.approval_date || request.created_at)}`,
+        tone: 'forward',
+      },
+      {
+        key: 'complete',
+        label: 'Complete',
+        title: 'MIS already completed the request',
+        description: 'Please coordinate with the associate for final handoff and confirmation.',
+        detail: `MIS completed on ${formatDate(request.completed_at)}`,
+        tone: 'complete',
+      },
+    ];
+
+    return (
+      <div className="public-request-shell">
+        <Header />
+        <main className="public-request-main">
+          <div className="public-request-card admin-review-card">
+            <div className="public-request-head">
+              <div>
+                <div className="public-request-kicker">MIS completed request</div>
+                <h1 className="public-request-title">Access Authorization Review</h1>
+              </div>
+              <div className={`public-status-pill ${statusClass}`}>{statusLabel}</div>
+            </div>
+
+            <section className="admin-review-section">
+              <h3>Associate Information</h3>
+              <div className="admin-review-grid">
+                <strong>Request ID</strong>
+                <span>{request.request_id}</span>
+                <strong>Request Date</strong>
+                <span>{formatDate(request.created_at)}</span>
+                <strong>Associate Name</strong>
+                <span>{request.associate_name}</span>
+                <strong>Department</strong>
+                <span>{request.department}</span>
+                <strong>Property Employed</strong>
+                <span>{request.property_employed || '-'}</span>
+                <strong>Position</strong>
+                <span>{request.position}</span>
+                <strong>Date Hired</strong>
+                <span>{formatDate(request.date_hired)}</span>
+                <strong>Manager Name</strong>
+                <span>{request.manager}</span>
+              </div>
+            </section>
+
+            <section className="admin-review-section">
+              <h3>Process History</h3>
+              <div className="mis-history-timeline">
+                {completedSteps.map((step) => (
+                  <div key={step.key} className={`mis-history-step mis-history-step--${step.tone}`}>
+                    <div className="mis-history-marker" aria-hidden="true" />
+                    <div className="mis-history-card">
+                      <div className="mis-history-head">
+                        <span className="mis-history-label">{step.label}</span>
+                        <span className="mis-history-detail">{step.detail}</span>
+                      </div>
+                      <h4>{step.title}</h4>
+                      <p>{step.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   // Already reviewed
   if (
-  request.status === 'approved' ||
-  request.status === 'declined' ||
-  request.status === 'completed'
+  request.status === 'declined'
   ) {
     const reviewedCallout =
-      request.status === 'approved'
-        ? 'This request has been approved and is waiting for MIS completion.'
-        : request.status === 'declined'
-          ? 'This request was declined by the manager.'
-          : 'This request has been completed by MIS.';
+      'This request was declined by the manager.';
 
     return (
       <div className="public-request-shell">
@@ -181,6 +333,7 @@ export default function ManagerReview() {
                 <span><strong>Reference:</strong> {request.request_id}</span>
                 <span><strong>Associate:</strong> {request.associate_name}</span>
                 <span><strong>Department:</strong> {request.department}</span>
+                <span><strong>Property Employed:</strong> {request.property_employed || '-'}</span>
                 <span><strong>Approval Date:</strong> {formatDate(request.approval_date)}</span>
               </div>
 
@@ -198,7 +351,7 @@ export default function ManagerReview() {
   }
 
   return (
-    <div className="mgr-main">
+    <div className="mgr-page">
       <Header />
       <ToastContainer
         position="top-right"
@@ -207,106 +360,137 @@ export default function ManagerReview() {
         toastStyle={{ fontFamily: 'Josefin Sans, sans-serif' }}
       />
 
-      <div className="mgr-container">
-        <div className="mgr-card">
-          {/* Database Request ID Display */}
-          <div className="mgr-request-tag">
-            REQ # {request.request_id}
+      <main className="mgr-review-shell">
+        <div className="mgr-review-hero">
+          <div className="mgr-review-hero-copy">
+            <div>
+              <div className="public-request-kicker">Manager review</div>
+              <h1>Access Authorization Review</h1>
+              <p>
+                Validate associate details and requested access, then complete your decision from the action panel.
+              </p>
+            </div>
           </div>
 
-          <h2 className="mgr-title">ACCESS AUTHORIZATION REQUEST REVIEW</h2>
-
-          <section className="mgr-associate-info">
-            <h3>Associate Information</h3>
-            <div className="mgr-info-grid">
-              <label>Associate Name</label>
-              <input type="text" value={request.associate_name} readOnly />
-
-              <label>Department</label>
-              <input type="text" value={request.department} readOnly />
-
-              <label>Position</label>
-              <input type="text" value={request.position} readOnly />
-
-              <label>Date Hired</label>
-              <input type="text" value={formatDate(request.date_hired)} readOnly />
-
-              <label>Manager Name</label>
-              <input type="text" value={request.manager} readOnly />
-
-              <label>Request Date</label>
-              <input type="text" value={formatDate(request.created_at)} readOnly />
+          <div className="mgr-review-hero-status">
+            <span className={`public-status-pill ${statusClass}`}>{statusLabel}</span>
+            <div className="mgr-review-hero-meta">
+              <div>
+                <span>Request ID</span>
+                <strong>{request.request_id}</strong>
+              </div>
+              <div>
+                <span>Date Requested</span>
+                <strong>{formatDate(request.created_at)}</strong>
+              </div>
             </div>
-          </section>
+          </div>
+        </div>
 
-          <section className="mgr-access-requests">
-            <h3>Access Requests</h3>
-            {request.applications.map((app, index) => (
-              <div className="mgr-request-entry" key={index}>
-                <div className="mgr-app-row">
-                  <label>Application</label>
-                  <input type="text" value={app.application} readOnly />
-
-                  <label>Property</label>
-                  <input type="text" value={app.permission} readOnly />
-                </div>
-                <div className="mgr-remarks-row">
-                  <label>Permission & Rights</label>
-                  <textarea rows={1} value={app.remarks} readOnly />
+        <div className="mgr-review-layout">
+          <div className="mgr-review-main">
+            <section className="mgr-review-card mgr-review-card--details">
+              <div className="mgr-section-head">
+                <div>
+                  <div className="mgr-section-title">Associate Profile</div>
                 </div>
               </div>
-            ))}
+              <div className="mgr-review-grid">
+                <strong>Associate Name</strong>
+                <span>{request.associate_name}</span>
+                <strong>Department</strong>
+                <span>{request.department}</span>
+                <strong>Property Employed</strong>
+                <span>{request.property_employed || '-'}</span>
+                <strong>Position</strong>
+                <span>{request.position}</span>
+                <strong>Date Hired</strong>
+                <span>{formatDate(request.date_hired)}</span>
+                <strong>Manager Name</strong>
+                <span>{request.manager}</span>
+              </div>
+            </section>
 
-            {request.others?.length ? (
-              <div className="mgr-other-req">
-                {request.others.map((item, index) => (
+            <section className="mgr-review-card mgr-review-card--access">
+              <div className="mgr-section-head">
+                <div>
+                  <div className="mgr-section-title">Requested Access</div>
+                </div>
+              </div>
+              <div className="mgr-request-list">
+                {request.applications.map((app, index) => (
                   <div className="mgr-request-entry" key={index}>
-                    <div className="mgr-other-row">
-                      <label>Others</label>
-                      <input type="text" value={item.type} readOnly />
-
-                      <label>Remarks</label>
-                      <textarea rows={1} value={item.remarks} readOnly />
+                    <div className="mgr-request-entry-title">Application Request {index + 1}</div>
+                    <div className="mgr-review-grid mgr-review-grid--request">
+                      <strong>Application</strong>
+                      <span>{app.application}</span>
+                      <strong>Property</strong>
+                      <span>{app.permission}</span>
+                      <strong>Permission & Rights</strong>
+                      <span>{app.remarks || 'No remarks provided.'}</span>
                     </div>
                   </div>
                 ))}
+
+                {request.others?.length ? (
+                  <div className="mgr-other-req">
+                    {request.others.map((item, index) => (
+                      <div className="mgr-request-entry" key={index}>
+                        <div className="mgr-request-entry-title">Other Request {index + 1}</div>
+                        <div className="mgr-review-grid mgr-review-grid--request">
+                          <strong>Type</strong>
+                          <span>{item.type}</span>
+                          <strong>Remarks</strong>
+                          <span>{item.remarks || 'No remarks provided.'}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </section>
-
-          <section className="mgr-decision-section">
-            <h3>Manager Decision</h3>
-            <div className="mgr-decision-row">
-              <label>Remarks <span style={{ color: 'red' }}>*</span></label>
-              <textarea
-                rows={2}
-                maxLength={250}
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Enter your remarks here..."
-                disabled={isSubmitting}
-              />
-            </div>
-          </section>
-
-          <div className="mgr-action-buttons">
-            <button
-              className="mgr-approve-btn"
-              onClick={() => { setDecisionType(true); setShowConfirm(true); }}
-              disabled={isSubmitting}
-            >
-              APPROVE REQUEST
-            </button>
-            <button
-              className="mgr-decline-btn"
-              onClick={() => { setDecisionType(false); setShowConfirm(true); }}
-              disabled={isSubmitting}
-            >
-              DECLINE REQUEST
-            </button>
+            </section>
           </div>
+
+          <aside className="mgr-review-sidebar">
+            <section className="mgr-review-card mgr-action-card">
+              <div className="mgr-section-head">
+                <div>
+                  <div className="mgr-section-kicker">Decision</div>
+                  <h3>Manager Review</h3>
+                </div>
+              </div>
+              <div className="mgr-decision-box">
+                <label>Remarks <span style={{ color: 'red' }}>*</span></label>
+                <textarea
+                  rows={3}
+                  maxLength={250}
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  placeholder="Enter your remarks here..."
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div className="mgr-action-buttons mgr-action-buttons--stack">
+                <button
+                  className="mgr-approve-btn"
+                  onClick={() => { setDecisionType(true); setShowConfirm(true); }}
+                  disabled={isSubmitting}
+                >
+                  APPROVE REQUEST
+                </button>
+                <button
+                  className="mgr-decline-btn"
+                  onClick={() => { setDecisionType(false); setShowConfirm(true); }}
+                  disabled={isSubmitting}
+                >
+                  DECLINE REQUEST
+                </button>
+              </div>
+            </section>
+          </aside>
         </div>
-      </div>
+      </main>
 
       {showConfirm && (
         <div className="confirm-overlay">

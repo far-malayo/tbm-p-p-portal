@@ -1,5 +1,90 @@
 const pool = require('../db');
 
+function parseListValue(value) {
+  if (Array.isArray(value)) {
+    return value
+      .flatMap((item) => String(item).split(','))
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+
+  return String(value || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function escapeLikeValue(value) {
+  return String(value).replace(/[\\%_]/g, '\\$&');
+}
+
+function buildAuditLogWhere(filters, params) {
+  const clauses = ['1=1'];
+  const pushParam = (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+
+  const adminId = Number.parseInt(filters.adminId, 10);
+  if (Number.isInteger(adminId)) {
+    clauses.push(`al.admin_id = ${pushParam(adminId)}`);
+  }
+
+  const adminNames = parseListValue(filters.adminName || filters.adminNames);
+  if (adminNames.length) {
+    const includeSystem = adminNames.includes('System');
+    const namedAdmins = adminNames.filter((name) => name !== 'System');
+    const adminClauses = [];
+
+    if (includeSystem) {
+      adminClauses.push('al.admin_id IS NULL');
+    }
+
+    if (namedAdmins.length) {
+      adminClauses.push(`a.name = ANY(${pushParam(namedAdmins)})`);
+    }
+
+    clauses.push(`(${adminClauses.join(' OR ')})`);
+  }
+
+  const actions = parseListValue(filters.action || filters.actions);
+  if (actions.length) {
+    clauses.push(`al.action = ANY(${pushParam(actions)})`);
+  }
+
+  const entityTypes = parseListValue(filters.entityType || filters.entityTypes);
+  if (entityTypes.length) {
+    clauses.push(`al.entity_type = ANY(${pushParam(entityTypes)})`);
+  }
+
+  const search = String(filters.search || '').trim();
+  if (search) {
+    const searchPattern = `%${escapeLikeValue(search)}%`;
+    clauses.push(`(
+      COALESCE(al.action, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(al.entity_type, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(al.entity_id, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(al.details, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(al.user_agent, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(al.ip_address::text, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(a.name, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(a.email, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(al.old_values::text, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\' OR
+      COALESCE(al.new_values::text, '') ILIKE ${pushParam(searchPattern)} ESCAPE '\\'
+    )`);
+  }
+
+  if (filters.startDate) {
+    clauses.push(`al.created_at >= ${pushParam(new Date(filters.startDate))}`);
+  }
+
+  if (filters.endDate) {
+    clauses.push(`al.created_at <= ${pushParam(new Date(filters.endDate))}`);
+  }
+
+  return clauses.join(' AND ');
+}
+
 const AuditLogService = {
   /**
    * Log an action to the audit logs table
@@ -67,17 +152,10 @@ const AuditLogService = {
    * @returns {Promise<Object>} Object containing logs and totalCount
    */
   async getLogs(filters = {}) {
-    const {
-      adminId,
-      entityType,
-      action,
-      limit = 100,
-      offset = 0,
-      startDate,
-      endDate
-    } = filters;
+    const limit = Math.min(Number.parseInt(filters.limit, 10) || 100, 500);
+    const offset = Number.parseInt(filters.offset, 10) || 0;
 
-    let query = `
+    const baseQuery = `
       SELECT 
         al.id,
         al.admin_id,
@@ -94,83 +172,19 @@ const AuditLogService = {
         al.created_at
       FROM audit_logs al
       LEFT JOIN admins a ON al.admin_id = a.id
-      WHERE 1=1
     `;
 
     const params = [];
-    let paramCount = 1;
-
-    if (adminId) {
-      query += ` AND al.admin_id = $${paramCount}`;
-      params.push(adminId);
-      paramCount++;
-    }
-
-    if (entityType) {
-      query += ` AND al.entity_type = $${paramCount}`;
-      params.push(entityType);
-      paramCount++;
-    }
-
-    if (action) {
-      query += ` AND al.action = $${paramCount}`;
-      params.push(action);
-      paramCount++;
-    }
-
-    if (startDate) {
-      query += ` AND al.created_at >= $${paramCount}`;
-      params.push(new Date(startDate));
-      paramCount++;
-    }
-
-    if (endDate) {
-      query += ` AND al.created_at <= $${paramCount}`;
-      params.push(new Date(endDate));
-      paramCount++;
-    }
-
-    query += ` ORDER BY al.created_at DESC`;
-    query += ` LIMIT $${paramCount} OFFSET $${paramCount + 1}`;
-    params.push(limit, offset);
+    const whereClause = buildAuditLogWhere(filters, params);
+    const query = `${baseQuery} WHERE ${whereClause} ORDER BY al.created_at DESC LIMIT $${params.push(limit)} OFFSET $${params.push(offset)}`;
 
     try {
       const result = await pool.query(query, params);
 
       // Get total count for pagination
-      let countQuery = `SELECT COUNT(*) FROM audit_logs WHERE 1=1`;
       const countParams = [];
-      let countParamCount = 1;
-
-      if (adminId) {
-        countQuery += ` AND admin_id = $${countParamCount}`;
-        countParams.push(adminId);
-        countParamCount++;
-      }
-
-      if (entityType) {
-        countQuery += ` AND entity_type = $${countParamCount}`;
-        countParams.push(entityType);
-        countParamCount++;
-      }
-
-      if (action) {
-        countQuery += ` AND action = $${countParamCount}`;
-        countParams.push(action);
-        countParamCount++;
-      }
-
-      if (startDate) {
-        countQuery += ` AND created_at >= $${countParamCount}`;
-        countParams.push(new Date(startDate));
-        countParamCount++;
-      }
-
-      if (endDate) {
-        countQuery += ` AND created_at <= $${countParamCount}`;
-        countParams.push(new Date(endDate));
-        countParamCount++;
-      }
+      const countWhereClause = buildAuditLogWhere(filters, countParams);
+      const countQuery = `SELECT COUNT(*) FROM audit_logs al LEFT JOIN admins a ON al.admin_id = a.id WHERE ${countWhereClause}`;
 
       const countResult = await pool.query(countQuery, countParams);
       const totalCount = parseInt(countResult.rows[0].count, 10);
@@ -199,15 +213,10 @@ const AuditLogService = {
    * @returns {Promise<Array>} Array of audit log records
    */
   async getLogsForReport(filters = {}) {
-    const {
-      adminId,
-      entityType,
-      action,
-      startDate,
-      endDate
-    } = filters;
+    const params = [];
+    const whereClause = buildAuditLogWhere(filters, params);
 
-    let query = `
+    const query = `
       SELECT
         al.id,
         al.admin_id,
@@ -224,43 +233,9 @@ const AuditLogService = {
         al.created_at
       FROM audit_logs al
       LEFT JOIN admins a ON al.admin_id = a.id
-      WHERE 1=1
+      WHERE ${whereClause}
+      ORDER BY al.created_at DESC
     `;
-
-    const params = [];
-    let paramCount = 1;
-
-    if (adminId) {
-      query += ` AND al.admin_id = $${paramCount}`;
-      params.push(adminId);
-      paramCount++;
-    }
-
-    if (entityType) {
-      query += ` AND al.entity_type = $${paramCount}`;
-      params.push(entityType);
-      paramCount++;
-    }
-
-    if (action) {
-      query += ` AND al.action = $${paramCount}`;
-      params.push(action);
-      paramCount++;
-    }
-
-    if (startDate) {
-      query += ` AND al.created_at >= $${paramCount}`;
-      params.push(new Date(startDate));
-      paramCount++;
-    }
-
-    if (endDate) {
-      query += ` AND al.created_at <= $${paramCount}`;
-      params.push(new Date(endDate));
-      paramCount++;
-    }
-
-    query += ` ORDER BY al.created_at DESC`;
 
     try {
       const result = await pool.query(query, params);

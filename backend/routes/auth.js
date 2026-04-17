@@ -10,7 +10,7 @@ const AuditLogService = require('../services/auditLog');
 router.get('/me', auth, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, name, email, username, role, created_at
+      `SELECT id, name, email, username, role, property_employed, created_at
        FROM admins WHERE id = $1`,
       [req.user.id]
     );
@@ -72,7 +72,8 @@ router.post('/login', async (req, res) => {
       newValues: {
         username: admin.username,
         email: admin.email,
-        role: admin.role
+        role: admin.role,
+        property_employed: admin.property_employed
       },
       ipAddress: req.clientIp,
       userAgent: req.userAgent,
@@ -89,6 +90,7 @@ router.post('/login', async (req, res) => {
         email: admin.email,
         username: admin.username,
         role: admin.role,
+        property_employed: admin.property_employed,
       }
     });
 

@@ -5,7 +5,7 @@
 
 .rp-main {
   flex: 1;
-  max-width: 1120px;
+  max-width: 1300px;
   margin: 0 auto;
   padding: 36px 20px 60px;
   width: 100%;
@@ -519,6 +519,7 @@
 
 .rp-table {
   width: 100%;
+  min-width: 1260px;
   border-collapse: collapse;
   font-size: 0.87rem;
 }

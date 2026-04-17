@@ -31,6 +31,7 @@ interface AssociateForm {
   associateName: string;
   requesterEmail: string;
   department: string;
+  propertyEmployed: string;
   position: string;
   dateHired: string;
 }
@@ -67,7 +68,6 @@ export default function Form() {
   const [applications, setApplications] = useState<Application[]>([{ ...EMPTY_APPLICATION }]);
   const [others, setOthers] = useState<OtherRequest[]>([{ ...EMPTY_OTHER }]);
   const [, setLoading] = useState(false);
-  const [trackerLink, setTrackerLink] = useState('');
   const [submittedRequestId, setSubmittedRequestId] = useState('');
   const [departments, setDepartments] = useState<string[]>(FALLBACK_DEPARTMENTS);
   const [applicationsList, setApplicationsList] = useState<string[]>(FALLBACK_APPLICATIONS);
@@ -77,6 +77,7 @@ export default function Form() {
     associateName: '',
     requesterEmail: '',
     department: '',
+    propertyEmployed: '',
     position: '',
     dateHired: '',
   });
@@ -168,6 +169,10 @@ export default function Form() {
       toast.warning("Please select a department");
       return false;
     }
+    if (!form.propertyEmployed) {
+      toast.warning("Please select the property employed");
+      return false;
+    }
     if (!form.position.trim()) {
       toast.warning("Position is required");
       return false;
@@ -218,7 +223,6 @@ export default function Form() {
 
     try {
       const res = await axios.post(`/api/submitRequests`, data, { withCredentials: true });
-      setTrackerLink(res.data?.statusTrackerLink || '');
       setSubmittedRequestId(res.data?.requestID || '');
       toast.success('Request submitted successfully!');
       resetForm();
@@ -233,7 +237,7 @@ export default function Form() {
   };
 
   const resetForm = () => {
-    setForm({ associateName: '', requesterEmail: '', department: '', position: '', dateHired: '' });
+    setForm({ associateName: '', requesterEmail: '', department: '', propertyEmployed: '', position: '', dateHired: '' });
     setSelectedManager(null);
     setApplications([{ ...EMPTY_APPLICATION }]);
     setOthers([{ ...EMPTY_OTHER }]);
@@ -310,6 +314,15 @@ export default function Form() {
                 >
                   <option value="">Select Department</option>
                   {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+
+                <label>Property Employed <span style={{ color: 'red' }}>*</span></label>
+                <select
+                  value={form.propertyEmployed}
+                  onChange={(e) => updateForm('propertyEmployed', e.target.value)}
+                >
+                  <option value="">Select Property</option>
+                  {properties.map(p => <option key={p} value={p}>{p}</option>)}
                 </select>
 
                 <label>Position <span style={{ color: 'red' }}>*</span></label>
@@ -481,18 +494,7 @@ export default function Form() {
               Your request has been saved with reference <strong>{submittedRequestId}</strong>.
               If you entered an email address, a confirmation message was attempted there.
             </p>
-            
-            <p>
-              You can use the tracker below to check whether your request is pending, approved,
-              declined, or completed.
-            </p>
             <div className='form-confirm-actions' style={{ gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button
-                onClick={() => trackerLink && window.open(trackerLink, '_blank', 'noopener,noreferrer')}
-                disabled={!trackerLink}
-              >
-                Open Status Tracker
-              </button>
               <button className="cancel-btn" onClick={() => setShowSuccess(false)}>Close</button>
             </div>
           </div>

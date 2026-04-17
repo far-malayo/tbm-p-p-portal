@@ -26,16 +26,8 @@ interface OtherRequest {
   remarks: string;
 }
 
-interface EmailStatus {
-  status: 'sent' | 'failed' | 'skipped';
-  recipient: string | null;
-  details?: string;
-  error?: string;
-}
-
 interface ManualForm {
   associateName: string;
-  associateEmail: string;
   department: string;
   position: string;
   dateHired: string;
@@ -66,7 +58,6 @@ const EMPTY_OTHER: OtherRequest = { type: "", remarks: "" };
 
 export default function ManualAdminInput() {
   const [managers, setManagers] = useState<Manager[]>([]);
-  const [selectedManager, setSelectedManager] = useState<Manager | null>(null);
   const [applications, setApplications] = useState<Application[]>([{ ...EMPTY_APPLICATION }]);
   const [others, setOthers] = useState<OtherRequest[]>([{ ...EMPTY_OTHER }]);
   const [loading, setLoading] = useState(false);
@@ -77,11 +68,9 @@ export default function ManualAdminInput() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [submittedRequestId, setSubmittedRequestId] = useState('');
-  const [emailStatuses, setEmailStatuses] = useState<EmailStatus[]>([]);
 
   const [form, setForm] = useState<ManualForm>({
     associateName: '',
-    associateEmail: '',
     department: '',
     position: '',
     dateHired: '',
@@ -144,13 +133,10 @@ export default function ManualAdminInput() {
 
   const handleDepartmentChange = (value: string) => {
     updateForm('department', value);
-    setSelectedManager(null);
     updateForm('manager', '');
   };
 
   const handleManagerChange = (managername: string) => {
-    const found = managers.find(m => m.managername === managername) ?? null;
-    setSelectedManager(found);
     updateForm('manager', managername);
   };
 
@@ -241,17 +227,13 @@ export default function ManualAdminInput() {
     try {
       const payload = {
         associateName: form.associateName,
-        associateEmail: form.associateEmail,
         department: form.department,
         position: form.position,
         dateHired: form.dateHired,
         managerName: form.manager,
-        managerEmail: selectedManager?.email ?? '',
         applications,
         others,
-        credentials: [],
         isManualInput: true,
-        credentialsDone: optionCheckmarks.adminCompletedChecked,
         approvalStatus: optionCheckmarks.adminCompletedChecked
           ? 'completed'
           : (optionCheckmarks.approvalChecked ? 'approved' : 'pending'),
@@ -270,7 +252,6 @@ export default function ManualAdminInput() {
       );
 
       setSubmittedRequestId(res.data?.requestID || res.data?.request_id || '');
-      setEmailStatuses(Array.isArray(res.data?.emailStatuses) ? res.data.emailStatuses : []);
       toast.success('Record created successfully!');
       resetForm();
       setShowSuccess(true);
@@ -283,8 +264,7 @@ export default function ManualAdminInput() {
   };
 
   const resetForm = () => {
-    setForm({ associateName: '', associateEmail: '', department: '', position: '', dateHired: '', manager: '' });
-    setSelectedManager(null);
+    setForm({ associateName: '', department: '', position: '', dateHired: '', manager: '' });
     setApplications([{ ...EMPTY_APPLICATION }]);
     setOthers([{ ...EMPTY_OTHER }]);
     setOptionCheckmarks({ approvalChecked: true, adminCompletedChecked: false });
@@ -312,18 +292,6 @@ export default function ManualAdminInput() {
             <h2>Success</h2>
             <p>Record created successfully!</p>
             {submittedRequestId && <p><strong>Request ID:</strong> {submittedRequestId}</p>}
-            {emailStatuses.length > 0 && (
-              <div style={{ textAlign: 'left', margin: '12px 0', fontSize: '0.95rem' }}>
-                {emailStatuses.map((status, index) => (
-                  <p key={`${status.recipient || 'none'}-${index}`} style={{ margin: '6px 0' }}>
-                    <strong>Email {index + 1}:</strong>{' '}
-                    {status.status === 'sent' && `Sent to ${status.recipient}`}
-                    {status.status === 'skipped' && `Not sent${status.details ? ` - ${status.details}` : ''}`}
-                    {status.status === 'failed' && `Failed to send${status.error ? ` - ${status.error}` : ''}`}
-                  </p>
-                ))}
-              </div>
-            )}
             <button onClick={() => { setShowSuccess(false); resetForm(); }}>
               Create Another Record
             </button>
@@ -337,7 +305,6 @@ export default function ManualAdminInput() {
             <h2>Confirm Record Creation</h2>
             <p>Please review the information before creating the record.</p>
             <p><strong>Associate:</strong> {form.associateName}</p>
-            <p><strong>Email:</strong> {form.associateEmail}</p>
             <p><strong>Department:</strong> {form.department}</p>
             <p><strong>Position:</strong> {form.position}</p>
             <p><strong>Manager:</strong> {form.manager}</p>
@@ -411,15 +378,6 @@ export default function ManualAdminInput() {
                 value={form.dateHired}
                 onChange={(e) => updateForm('dateHired', e.target.value)}
                 className={!form.dateHired ? 'empty-date-input' : ''}
-              />
-
-              <label>Associate Email</label>
-              <input
-                type="email"
-                maxLength={100}
-                value={form.associateEmail}
-                onChange={(e) => updateForm('associateEmail', e.target.value)}
-                placeholder="Enter associate email"
               />
 
               <label>Manager <span className="required-asterisk">*</span></label>
