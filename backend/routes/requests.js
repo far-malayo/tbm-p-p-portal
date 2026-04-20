@@ -230,9 +230,7 @@ async function sendRequesterCompletionEmail({ request, applications = [], others
           <h2 style="text-align:center;color:#333;">Request Completed</h2>
           <p>Hello <b>${request.associate_name}</b>,</p>
           <p>Your request <strong>${request.request_id}</strong> has been marked as completed.</p>
-          <p style="margin:0 0 12px;color:#444;line-height:1.7;">
-            Your credentials are ready for release. Please contact MIS for the next steps.
-          </p>
+          
           <div style="margin:18px 0;padding:16px 18px;border-radius:12px;background:#fff;border-left:6px solid #b2892e;box-shadow:0 8px 18px rgba(0,0,0,0.06);">
             <div style="font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#8a6a20;font-weight:800;margin-bottom:10px;">MIS Remarks</div>
             <p style="margin:0;color:#444;line-height:1.7;white-space:pre-wrap;">${request.mis_remarks || '-'}</p>
