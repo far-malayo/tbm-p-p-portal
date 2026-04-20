@@ -30,6 +30,8 @@ interface Request {
   position: string;
   date_hired: string;
   manager: string;
+  approved_by_name?: string;
+  approved_by_email?: string;
   created_at: string;
   applications: Application[];
   others?: Other[];
@@ -105,7 +107,7 @@ export default function ManagerReview() {
     setIsSubmitting(true);
 
     try {
-      await axios.post(`/api/requests/request/${token}/decision`, {
+      const response = await axios.post(`/api/requests/request/${token}/decision`, {
         approved,
         comment,
       });
@@ -116,7 +118,13 @@ export default function ManagerReview() {
       );
 
       setRequest(prev => prev
-        ? { ...prev, status: approved ? 'approved' : 'declined', manager_comment: comment }
+        ? {
+            ...prev,
+            status: approved ? 'approved' : 'declined',
+            manager_comment: comment,
+            approved_by_name: response?.data?.approved_by_name || prev.approved_by_name,
+            approved_by_email: response?.data?.approved_by_email || prev.approved_by_email,
+          }
         : null
       );
     } catch (error) {
@@ -155,6 +163,14 @@ export default function ManagerReview() {
 
   const statusLabel = (request.status ?? 'pending').toUpperCase();
   const statusClass = (request.status ?? 'pending').toLowerCase();
+  const decisionActor = (() => {
+    const approver = String(request.approved_by_name || '').trim();
+    const managerName = String(request.manager || '').trim();
+    if (approver && managerName && approver.toLowerCase() !== managerName.toLowerCase()) {
+      return approver;
+    }
+    return '';
+  })();
 
   if (request.status === 'approved') {
     const approvedSteps = [
@@ -200,6 +216,12 @@ export default function ManagerReview() {
                 <span>{formatDate(request.date_hired)}</span>
                 <strong>Manager Name</strong>
                 <span>{request.manager}</span>
+                {decisionActor ? (
+                  <>
+                    <strong>Approved By</strong>
+                    <span>{decisionActor}</span>
+                  </>
+                ) : null}
               </div>
             </section>
 
@@ -280,6 +302,12 @@ export default function ManagerReview() {
                 <span>{formatDate(request.date_hired)}</span>
                 <strong>Manager Name</strong>
                 <span>{request.manager}</span>
+                {decisionActor ? (
+                  <>
+                    <strong>Approved By</strong>
+                    <span>{decisionActor}</span>
+                  </>
+                ) : null}
               </div>
             </section>
 
@@ -309,40 +337,52 @@ export default function ManagerReview() {
   }
 
   // Already reviewed
-  if (
-  request.status === 'declined'
-  ) {
-    const reviewedCallout =
-      'This request was declined by the manager.';
-
+  if (request.status === 'declined') {
     return (
       <div className="public-request-shell">
         <Header />
         <main className="public-request-main">
-          <div className="public-request-card">
+          <div className="public-request-card admin-review-card">
             <div className="public-request-head">
               <div>
-                <div className="public-request-kicker">Manager review summary</div>
-                <h1 className="public-request-title">Request has been reviewed</h1>
+                <div className="public-request-kicker">Manager declined request</div>
+                <h1 className="public-request-title">Access Authorization Review</h1>
               </div>
-              <div className={`public-status-pill ${request.status.toLowerCase()}`}>{request.status}</div>
+              <div className={`public-status-pill ${statusClass}`}>{statusLabel}</div>
             </div>
 
-            <div className="public-status-card">
-              <div className="public-status-meta">
-                <span><strong>Reference:</strong> {request.request_id}</span>
-                <span><strong>Associate:</strong> {request.associate_name}</span>
-                <span><strong>Department:</strong> {request.department}</span>
-                <span><strong>Property Employed:</strong> {request.property_employed || '-'}</span>
-                <span><strong>Approval Date:</strong> {formatDate(request.approval_date)}</span>
+            <section className="admin-review-section">
+              <h3>Associate Information</h3>
+              <div className="admin-review-grid">
+                <strong>Request ID</strong>
+                <span>{request.request_id}</span>
+                <strong>Request Date</strong>
+                <span>{formatDate(request.created_at)}</span>
+                <strong>Associate Name</strong>
+                <span>{request.associate_name}</span>
+                <strong>Department</strong>
+                <span>{request.department}</span>
+                <strong>Property Employed</strong>
+                <span>{request.property_employed || '-'}</span>
+                <strong>Position</strong>
+                <span>{request.position}</span>
+                <strong>Date Hired</strong>
+                <span>{formatDate(request.date_hired)}</span>
+                <strong>Manager Name</strong>
+                <span>{request.manager}</span>
+                {decisionActor ? (
+                  <>
+                    <strong>Reviewed By</strong>
+                    <span>{decisionActor}</span>
+                  </>
+                ) : null}
               </div>
+            </section>
 
-              <div className="public-callout">{reviewedCallout}</div>
-
-              <p>
-                <strong>Manager remarks:</strong> <em>{request.manager_comment || "No remarks provided."}</em>
-              </p>
-            </div>
+            <section className="admin-review-section">
+              <h3>Manager Remarks</h3>
+              <p>{request.manager_comment || "No remarks provided."}</p>
+            </section>
           </div>
         </main>
         <Footer />

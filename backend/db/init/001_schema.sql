@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS admins (
 CREATE TABLE IF NOT EXISTS manager_emails (
 	id BIGSERIAL PRIMARY KEY,
 	department TEXT NOT NULL,
+	position TEXT NOT NULL,
 	managername TEXT NOT NULL,
 	email TEXT NOT NULL,
 	property_employed TEXT,
@@ -88,13 +89,29 @@ CREATE TABLE IF NOT EXISTS request_forwardings (
 	returned_at TIMESTAMPTZ
 );
 
+CREATE TABLE IF NOT EXISTS authorized_access_emails (
+	id BIGSERIAL PRIMARY KEY,
+	name TEXT NOT NULL,
+	department TEXT,
+	position TEXT NOT NULL,
+	email TEXT NOT NULL UNIQUE,
+	property_employed TEXT,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_admins_username ON admins(username);
 CREATE INDEX IF NOT EXISTS idx_admins_role ON admins(role);
 CREATE INDEX IF NOT EXISTS idx_admins_property_employed ON admins(property_employed);
 
 CREATE INDEX IF NOT EXISTS idx_manager_emails_department ON manager_emails(department);
+CREATE INDEX IF NOT EXISTS idx_manager_emails_position ON manager_emails(position);
 CREATE INDEX IF NOT EXISTS idx_manager_emails_email ON manager_emails(email);
 CREATE INDEX IF NOT EXISTS idx_manager_emails_property_employed ON manager_emails(property_employed);
+
+CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_name ON authorized_access_emails(name);
+CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_department ON authorized_access_emails(department);
+CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_position ON authorized_access_emails(position);
+CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_property_employed ON authorized_access_emails(property_employed);
 
 CREATE INDEX IF NOT EXISTS idx_requests_request_id ON requests(request_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_public_token ON requests(request_public_token);
@@ -161,6 +178,22 @@ ALTER TABLE requests
 
 ALTER TABLE requests
 	ADD COLUMN IF NOT EXISTS original_mis_personnel BIGINT REFERENCES admins(id) ON DELETE SET NULL;
+
+ALTER TABLE requests
+	ADD COLUMN IF NOT EXISTS approved_by_email TEXT;
+
+ALTER TABLE requests
+	ADD COLUMN IF NOT EXISTS approved_by_name TEXT;
+
+ALTER TABLE manager_emails
+	ADD COLUMN IF NOT EXISTS position TEXT;
+
+UPDATE manager_emails
+SET position = COALESCE(NULLIF(TRIM(position), ''), department)
+WHERE position IS NULL OR TRIM(position) = '';
+
+ALTER TABLE manager_emails
+	ALTER COLUMN position SET NOT NULL;
 
 -- AUDIT LOGS TABLE
 CREATE TABLE IF NOT EXISTS audit_logs (

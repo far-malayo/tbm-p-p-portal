@@ -25,6 +25,11 @@ interface OtherRequest {
   remarks: string;
 }
 
+interface DropdownPropertyOption {
+  value: string;
+  is_default?: boolean;
+}
+
 
 
 interface AssociateForm {
@@ -73,6 +78,7 @@ export default function Form() {
   const [applicationsList, setApplicationsList] = useState<string[]>(FALLBACK_APPLICATIONS);
   const [properties, setProperties] = useState<string[]>(FALLBACK_PROPERTIES);
   const [otherTypes, setOtherTypes] = useState<string[]>(FALLBACK_OTHER_TYPES);
+  const [defaultProperty, setDefaultProperty] = useState('');
   const [form, setForm] = useState<AssociateForm>({
     associateName: '',
     requesterEmail: '',
@@ -100,9 +106,14 @@ export default function Form() {
         const nextApplications = Array.isArray(res.data?.application)
           ? res.data.application.map((item: { value: string }) => item.value)
           : [];
-        const nextProperties = Array.isArray(res.data?.property)
-          ? res.data.property.map((item: { value: string }) => item.value)
+        const propertyOptions: DropdownPropertyOption[] = Array.isArray(res.data?.property)
+          ? res.data.property.map((item: DropdownPropertyOption) => ({
+              value: item.value,
+              is_default: Boolean(item.is_default),
+            }))
           : [];
+        const nextProperties = propertyOptions.map((item) => item.value);
+        const nextDefaultProperty = propertyOptions.find((item) => item.is_default)?.value ?? nextProperties[0] ?? '';
         const nextOtherTypes = Array.isArray(res.data?.other)
           ? res.data.other.map((item: { value: string }) => item.value)
           : [];
@@ -111,9 +122,19 @@ export default function Form() {
         if (nextApplications.length) setApplicationsList(nextApplications);
         if (nextProperties.length) setProperties(nextProperties);
         if (nextOtherTypes.length) setOtherTypes(nextOtherTypes);
+        setDefaultProperty(nextDefaultProperty);
+        setForm(prev => ({
+          ...prev,
+          propertyEmployed: prev.propertyEmployed || nextDefaultProperty,
+        }));
       })
       .catch(() => {
         toast.warning('Using default form dropdown values');
+        setDefaultProperty(FALLBACK_PROPERTIES[0] ?? '');
+        setForm(prev => ({
+          ...prev,
+          propertyEmployed: prev.propertyEmployed || FALLBACK_PROPERTIES[0] || '',
+        }));
       });
   }, []);
 
@@ -237,7 +258,7 @@ export default function Form() {
   };
 
   const resetForm = () => {
-    setForm({ associateName: '', requesterEmail: '', department: '', propertyEmployed: '', position: '', dateHired: '' });
+    setForm({ associateName: '', requesterEmail: '', department: '', propertyEmployed: defaultProperty, position: '', dateHired: '' });
     setSelectedManager(null);
     setApplications([{ ...EMPTY_APPLICATION }]);
     setOthers([{ ...EMPTY_OTHER }]);
@@ -296,7 +317,7 @@ export default function Form() {
 
                 <div className='form-email'>
                 <label>Email <span style={{ color: '#666' }}><i>(optional)</i></span></label>
-                <p>Input email to receive live status updates)</p>
+                <p>Input email to receive live status updates</p>
                 </div>
                 <input
                   type="email"

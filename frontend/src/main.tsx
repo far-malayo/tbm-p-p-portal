@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './design/Global.css';
 import { LoadingProvider } from './contexts/LoadingContext';
+import { setupCsrfProtection } from './api/csrf';
+
+setupCsrfProtection();
 
 function AppBootstrap() {
   React.useEffect(() => {

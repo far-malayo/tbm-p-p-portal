@@ -14,29 +14,26 @@ router.post('/', async (req, res) => {
   }
 
   try {
-    const countResult = await pool.query(`SELECT COUNT(*) AS total FROM admins`);
-    const adminCount  = parseInt(countResult.rows[0].total);
+    const token = req.cookies?.token;
 
-    if (adminCount > 0) {
-      const token = req.cookies?.token;
-
-      if (!token) {
-        return res.status(401).json({ error: "Unauthorized. Please log in." });
-      }
-
-      const jwt = require("jsonwebtoken");
-      let decoded;
-
-      try {
-        decoded = jwt.verify(token, process.env.JWT_SECRET);
-      } catch {
-        return res.status(401).json({ error: "Invalid or expired session." });
-      }
-
-      if (decoded.role !== "superadmin") {
-        return res.status(403).json({ error: "Only superadmins can create admins" });
-      }
+    if (!token) {
+      return res.status(401).json({ error: "Unauthorized. Please log in." });
     }
+
+    const jwt = require("jsonwebtoken");
+    let decoded;
+
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      return res.status(401).json({ error: "Invalid or expired session." });
+    }
+
+    if (decoded.role !== "superadmin") {
+      return res.status(403).json({ error: "Only superadmins can create admins" });
+    }
+
+    const assignedRole = ['admin', 'superadmin'].includes(role) ? role : 'admin';
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -44,34 +41,28 @@ router.post('/', async (req, res) => {
       `INSERT INTO admins (name, email, username, password, role, property_employed)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, name, email, username, role, property_employed, created_at`,
-      [name, email, username, hashedPassword, role || "admin", property_employed]
+      [name, email, username, hashedPassword, assignedRole, property_employed]
     );
 
     const newAdmin = result.rows[0];
 
     // Log the admin creation
-    if (adminCount > 0) {
-      const token = req.cookies?.token;
-      const jwt = require("jsonwebtoken");
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      
-      await AuditLogService.logAction({
-        adminId: decoded.id,
-        action: 'CREATE',
-        entityType: 'admin',
-        entityId: newAdmin.id,
-        newValues: {
-          name: newAdmin.name,
-          email: newAdmin.email,
-          username: newAdmin.username,
-          role: newAdmin.role,
-          property_employed: newAdmin.property_employed
-        },
-        ipAddress: req.clientIp,
-        userAgent: req.userAgent,
-        details: `Admin ${newAdmin.username} created`
-      });
-    }
+    await AuditLogService.logAction({
+      adminId: decoded.id,
+      action: 'CREATE',
+      entityType: 'admin',
+      entityId: newAdmin.id,
+      newValues: {
+        name: newAdmin.name,
+        email: newAdmin.email,
+        username: newAdmin.username,
+        role: newAdmin.role,
+        property_employed: newAdmin.property_employed
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Admin ${newAdmin.username} created`
+    });
 
     res.status(201).json({ message: "Admin created", admin: newAdmin });
 

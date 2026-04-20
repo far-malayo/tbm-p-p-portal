@@ -14,6 +14,7 @@ interface DropdownItem {
   id: number;
   category: Category;
   value: string;
+  is_default?: boolean;
   created_at?: string;
 }
 
@@ -47,6 +48,7 @@ export default function DropdownEdit() {
   const [selectedItem, setSelectedItem] = useState<DropdownItem | null>(null);
   const [editCategory, setEditCategory] = useState<Category>('application');
   const [editValue, setEditValue] = useState('');
+  const [editIsDefault, setEditIsDefault] = useState(false);
 
   const fetchItems = async () => {
     try {
@@ -204,6 +206,7 @@ export default function DropdownEdit() {
     setSelectedItem(item);
     setEditCategory(item.category);
     setEditValue(item.value);
+    setEditIsDefault(Boolean(item.is_default));
     setShowEditModal(true);
   };
 
@@ -219,7 +222,7 @@ export default function DropdownEdit() {
     try {
       await axios.put(
         `/api/dropdowns/${selectedItem.id}`,
-        { category: editCategory, value },
+        { category: editCategory, value, is_default: editCategory === 'property' ? editIsDefault : false },
         { withCredentials: true }
       );
       toast.success('Dropdown option updated');
@@ -277,7 +280,12 @@ export default function DropdownEdit() {
                   <div className="de-list">
                     {groupedItems[category].map((item) => (
                       <div key={item.id} className="de-list-item">
-                        <span className="de-item-value">{item.value}</span>
+                          <span className="de-item-value">
+                            {item.value}
+                            {item.category === 'property' && item.is_default && (
+                              <span className="de-default-badge">Default</span>
+                            )}
+                          </span>
                         <span
                           className="de-ellipsis"
                           onClick={(event) => handleDropdownToggle(event, item)}
@@ -408,6 +416,17 @@ export default function DropdownEdit() {
               value={editValue}
               onChange={(e) => setEditValue(e.target.value)}
             />
+
+            {editCategory === 'property' && (
+              <label className="de-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={editIsDefault}
+                  onChange={(e) => setEditIsDefault(e.target.checked)}
+                />
+                <span>Default property</span>
+              </label>
+            )}
 
             <div className="de-modal-actions">
               <button className="de-save-btn" onClick={handleEdit}>Save</button>

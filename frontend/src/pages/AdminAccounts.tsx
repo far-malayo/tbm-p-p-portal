@@ -33,7 +33,7 @@ const EMPTY_FORM: AdminForm = {
   name: "",
   email: "",
   username: "",
-  property_employed: "",
+  property_employed: "Bellevue Manila",
   password: "",
   confirmPassword: "",
   role: "admin",
@@ -102,6 +102,7 @@ export default function AdminAccounts() {
   const [properties, setProperties] = useState<string[]>([
     "Bellevue Manila", "Bellevue Bohol", "B Hotel Alabang", "B Hotel QC"
   ]);
+  const [defaultProperty, setDefaultProperty] = useState("Bellevue Manila");
 
   /* ── Fetch current user ── */
   useEffect(() => {
@@ -113,7 +114,7 @@ export default function AdminAccounts() {
           name: r.data.name,
           email: r.data.email,
           username: r.data.username,
-          property_employed: r.data.property_employed || "",
+          property_employed: r.data.property_employed || defaultProperty,
           role: r.data.role,
           password: "",
           confirmPassword: "",
@@ -137,16 +138,31 @@ export default function AdminAccounts() {
     axios
       .get(`/api/dropdowns`)
       .then((res) => {
-        const nextProperties = Array.isArray(res.data?.property)
-          ? res.data.property.map((item: { value: string }) => item.value)
+        const propertyOptions = Array.isArray(res.data?.property)
+          ? res.data.property.map((item: { value: string; is_default?: boolean }) => ({
+              value: item.value,
+              is_default: Boolean(item.is_default),
+            }))
           : [];
+        const nextProperties = propertyOptions.map((item: { value: string; is_default?: boolean }) => item.value);
+        const nextDefaultProperty = propertyOptions.find((item: { value: string; is_default?: boolean }) => item.is_default)?.value ?? nextProperties[0] ?? "Bellevue Manila";
 
         if (nextProperties.length) {
           setProperties(nextProperties);
         }
+        setDefaultProperty(nextDefaultProperty);
+        setEditForm((prev) => ({
+          ...prev,
+          property_employed: prev.property_employed || nextDefaultProperty,
+        }));
+        setCreateForm((prev) => ({
+          ...prev,
+          property_employed: prev.property_employed || nextDefaultProperty,
+        }));
       })
       .catch(() => {
         // Keep fallback properties if dropdown API fails.
+        setDefaultProperty("Bellevue Manila");
       });
   }, []);
 
@@ -255,7 +271,7 @@ export default function AdminAccounts() {
         { withCredentials: true }
       );
       toast.success(`Admin "${createForm.name}" created`);
-      setCreateForm({ ...EMPTY_FORM });
+      setCreateForm({ ...EMPTY_FORM, property_employed: defaultProperty });
       // Refresh list
       const { data } = await axios.get<AdminRecord[]>(
         `/api/admins`,
@@ -272,7 +288,7 @@ export default function AdminAccounts() {
   /* ── Inline row edit (superadmin editing other admins) ── */
   const startRowEdit = (a: AdminRecord) => {
     setEditingRow(a.id);
-    setRowDraft({ name: a.name, email: a.email, username: a.username, property_employed: a.property_employed || "", role: a.role, password: "" });
+    setRowDraft({ name: a.name, email: a.email, username: a.username, property_employed: a.property_employed || defaultProperty, role: a.role, password: "" });
   };
   const cancelRowEdit = () => { setEditingRow(null); setRowDraft({}); };
 
@@ -283,7 +299,7 @@ export default function AdminAccounts() {
         name: rowDraft.name || "",
         email: rowDraft.email || "",
         username: rowDraft.username || "",
-        property_employed: rowDraft.property_employed || "",
+        property_employed: rowDraft.property_employed || defaultProperty,
         role: rowDraft.role || "admin",
       };
       if (rowDraft.password) payload.password = rowDraft.password;

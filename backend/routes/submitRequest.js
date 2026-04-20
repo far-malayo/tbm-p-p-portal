@@ -17,6 +17,23 @@ const transporter = nodemailer.createTransport({
 });
 
 const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
+const MANAGER_REVIEW_TOKEN_EXPIRES_IN = process.env.MANAGER_REVIEW_TOKEN_EXPIRES_IN || '7d';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function createClientError(message, statusCode) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  error.expose = true;
+  return error;
+}
 
 async function sendEmailWithAudit({
   action,
@@ -184,6 +201,9 @@ router.post('/', async (req, res) => {
     await Promise.all([...appInserts, ...otherInserts]);
 
     const emailStatuses = [];
+    const safeAssociateName = escapeHtml(associateName);
+    const safeManagerName = escapeHtml(managerName);
+    const safeRequestID = escapeHtml(requestID);
 
     emailStatuses.push(await sendEmailWithAudit({
       action: 'EMAIL_SENT',
@@ -205,12 +225,12 @@ router.post('/', async (req, res) => {
               <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
             </div>
             <h2 style="text-align:center;color:#333;">Request Submitted</h2>
-            <p>Hello <b>${associateName}</b>,</p>
+            <p>Hello <b>${safeAssociateName}</b>,</p>
             <p>Your access authorization request has been submitted successfully.</p>
             <div style="margin:18px 0;padding:14px 16px;border-radius:10px;background:#fff4d6;border:1px solid #c99b2d;color:#6d4f00;font-weight:700;text-align:center;letter-spacing:0.6px;text-transform:uppercase;">
               Current Status: Pending Manager Review
             </div>
-            <p><strong>Request ID:</strong> ${requestID}</p>
+            <p><strong>Request ID:</strong> ${safeRequestID}</p>
             <p>Thank you,<br/>MIS Department</p>
           </div>
         `,
@@ -219,17 +239,18 @@ router.post('/', async (req, res) => {
     }));
 
     if (!managerEmail || !process.env.JWT_SECRET) {
-      throw new Error(!managerEmail
+      throw createClientError(!managerEmail
         ? 'Manager email is required before submitting the request.'
-        : 'JWT_SECRET is not configured. Unable to send manager review email.');
+        : 'JWT_SECRET is not configured. Unable to send manager review email.', 400);
     } else {
       const token = jwt.sign(
         { requestID, type: 'manager_review' },
         process.env.JWT_SECRET,
-        { expiresIn: '100d' }
+        { expiresIn: MANAGER_REVIEW_TOKEN_EXPIRES_IN }
       );
 
       const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;
+      const safeManagerReviewLink = escapeHtml(managerReviewLink);
       emailStatuses.push(await sendEmailWithAudit({
         action: 'EMAIL_SENT',
         emailType: 'manager_review',
@@ -249,11 +270,11 @@ router.post('/', async (req, res) => {
                 <img src="cid:logo" alt="Company Logo" style="max-height: 80px;">
               </div>
               <h2 style="text-align: center; color: #333;">Access Authorization Request</h2>
-              <p>Hello <b>${managerName}</b>,</p>
-              <p>You have a new access request from <b>${associateName}</b>.</p>
-              <p><strong>Request ID:</strong> ${requestID}</p>
+              <p>Hello <b>${safeManagerName}</b>,</p>
+              <p>You have a new access request from <b>${safeAssociateName}</b>.</p>
+              <p><strong>Request ID:</strong> ${safeRequestID}</p>
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${managerReviewLink}" style="background-color: #B2892E;color: white;padding: 12px 24px;text-decoration: none;border-radius: 5px;font-weight: bold;display: inline-block;">Review Request</a>
+                <a href="${safeManagerReviewLink}" style="background-color: #B2892E;color: white;padding: 12px 24px;text-decoration: none;border-radius: 5px;font-weight: bold;display: inline-block;">Review Request</a>
               </div>
               <p>Thank you,<br/>MIS Department</p>
             </div>
@@ -265,12 +286,12 @@ router.post('/', async (req, res) => {
 
     const requesterEmailStatus = emailStatuses.find((status) => status.details?.includes('Requester confirmation email'));
     if (normalizedRequesterEmail && requesterEmailStatus && requesterEmailStatus.status !== 'sent') {
-      throw new Error('Requester confirmation email failed. Request was not saved.');
+      throw createClientError('Requester confirmation email failed. Request was not saved.', 502);
     }
 
     const managerEmailStatus = emailStatuses.find((status) => status.details?.includes('Manager review email'));
     if (!managerEmailStatus || managerEmailStatus.status !== 'sent') {
-      throw new Error('Manager review email failed. Request was not saved.');
+      throw createClientError('Manager review email failed. Request was not saved.', 502);
     }
 
     await client.query('COMMIT');
@@ -305,8 +326,7 @@ router.post('/', async (req, res) => {
 
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error('Transaction error:', err);
-    res.status(500).json({ message: err.message });
+    throw err;
   } finally {
     client.release();
   }

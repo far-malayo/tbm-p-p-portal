@@ -103,6 +103,11 @@
 }
 .rp-btn.secondary:hover { background: #e0e0da; }
 .rp-btn.secondary:disabled { opacity: 0.4; cursor: not-allowed; }
+.rp-btn.secondary.is-active {
+  background: rgba(184,150,62,0.18);
+  color: #6f5322;
+  border-color: rgba(184,150,62,0.5);
+}
 
 /* Active filter chips */
 .rp-active-filters {
@@ -680,7 +685,66 @@
   letter-spacing: 4px;
   color: #967327;
   text-transform: uppercase;
-  margin: 0 0 20px;
+  margin: 0;
+}
+
+.rp-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.rp-modal-icon-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rp-modal-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.18s, transform 0.12s;
+}
+
+.rp-modal-icon-btn:hover {
+  border-radius: 4px;
+  padding:2px;
+  opacity: 0.82;
+}
+
+.rp-modal-icon-btn.danger {
+  color: inherit;
+}
+
+.rp-modal-icon-btn.danger:hover {
+  opacity: 0.82;
+}
+
+.rp-modal-icon-btn:focus-visible {
+  outline: 2px solid rgba(184,150,62,0.75);
+  outline-offset: 2px;
+}
+
+.rp-modal-icon-btn:active {
+  transform: translateY(1px);
+}
+
+.rp-modal-icon-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
 }
 .rp-modal-grid {
   display: grid;
@@ -688,6 +752,22 @@
   gap: 14px 22px;
   margin-bottom: 22px;
 }
+
+.rp-modal-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 16px;
+}
+
+.rp-modal-status-label {
+  font-size: 0.67rem;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(184,150,62,0.5);
+  font-weight: 600;
+}
+
 .rp-modal-grid > div strong {
   display: block;
   font-size: 0.67rem;
@@ -763,24 +843,73 @@
 .rp-modal-actions {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid rgba(184,150,62,0.1);
 }
-.rp-modal-close {
-  background: #f0f0ec;
-  color: #555;
+
+.rp-modal-review {
   border: none;
-  border-radius: 6px;
-  padding: 9px 24px;
-  cursor: pointer;
+  border-radius: 999px;
+  background: #b8963e;
+  color: #fff;
+  padding: 9px 16px;
   font-family: 'Josefin Sans', serif;
   font-size: 0.78rem;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.1px;
   text-transform: uppercase;
-  transition: background 0.18s;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, box-shadow 0.18s, background 0.18s;
 }
-.rp-modal-close:hover { background: #e0e0da; }
+
+.rp-modal-review:hover {
+  background: #9f7d2e;
+  box-shadow: 0 6px 14px rgba(184,150,62,0.28);
+}
+
+.rp-modal-review:active {
+  transform: translateY(1px);
+}
+
+.rp-modal-review:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.rp-modal-review-link {
+  background: #f6ead0;
+  color: #6b5220;
+  border: 1px solid rgba(184,150,62,0.45);
+  box-shadow: 0 2px 10px rgba(184,150,62,0.18);
+  padding-inline: 14px;
+  gap: 8px;
+}
+
+.rp-modal-review-link:hover {
+  background: #f1e0bc;
+  border-color: rgba(184,150,62,0.68);
+  box-shadow: 0 8px 18px rgba(184,150,62,0.24);
+}
+
+.rp-modal-review-resend {
+  background: #f6ead0;
+}
+
+.rp-modal-review-icon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  opacity: 0.86;
+}
 
 /* ── Confirm modal (delete / archive) ── */
 .rp-confirm-overlay {
@@ -847,6 +976,143 @@
   transition: background 0.18s;
 }
 .rp-confirm-no:hover { background: #e0e0da; }
+
+.rp-resend-modal {
+  background: #fdfdf7;
+  border: 2px solid #b8963e;
+  border-radius: 10px;
+  width: min(920px, 100%);
+  max-height: min(90vh, 760px);
+  overflow: hidden;
+  padding: 20px;
+  box-shadow: 0 10px 35px rgba(0,0,0,0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rp-resend-modal h3 {
+  font-family: 'Cinzel', serif;
+  font-size: 1.05rem;
+  color: #2f2f2f;
+  margin: 0;
+}
+
+.rp-resend-modal p {
+  color: #555;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.rp-resend-search {
+  width: 100%;
+  border: 1px solid rgba(184,150,62,0.35);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  box-sizing: border-box;
+}
+
+.rp-resend-search:focus {
+  outline: none;
+  border-color: #b8963e;
+}
+
+.rp-resend-table-wrap {
+  border: 1px solid rgba(184,150,62,0.2);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 420px;
+  background: #fff;
+}
+
+.rp-resend-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.rp-resend-table thead tr {
+  background: rgba(184,150,62,0.05);
+}
+
+.rp-resend-table th,
+.rp-resend-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid rgba(184,150,62,0.12);
+}
+
+.rp-resend-table th {
+  font-size: 0.68rem;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: #967327;
+}
+
+.rp-resend-table tbody tr {
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.rp-resend-table tbody tr:hover {
+  background: rgba(184,150,62,0.05);
+}
+
+.rp-resend-table tbody tr.is-selected {
+  background: rgba(184,150,62,0.12);
+}
+
+.rp-resend-empty {
+  text-align: center;
+  color: rgba(47,47,47,0.45);
+  font-style: italic;
+}
+
+:root[data-theme='dark'] .rp-resend-modal {
+  background: var(--surface-bg);
+  border-color: var(--input-border);
+  color: var(--text-main);
+}
+
+:root[data-theme='dark'] .rp-resend-modal h3 {
+  color: #e7d19a;
+}
+
+:root[data-theme='dark'] .rp-resend-modal p {
+  color: rgba(230,235,240,0.8);
+}
+
+:root[data-theme='dark'] .rp-resend-table-wrap {
+  background: var(--input-bg);
+  border-color: var(--input-border);
+}
+
+:root[data-theme='dark'] .rp-resend-table thead tr {
+  background: rgba(215,177,90,0.14);
+}
+
+:root[data-theme='dark'] .rp-resend-table th {
+  color: #e7d19a;
+}
+
+:root[data-theme='dark'] .rp-resend-table td,
+:root[data-theme='dark'] .rp-resend-table th {
+  color: var(--text-main);
+  border-bottom-color: rgba(184,150,62,0.24);
+}
+
+:root[data-theme='dark'] .rp-resend-table tbody tr:hover {
+  background: rgba(215,177,90,0.1);
+}
+
+:root[data-theme='dark'] .rp-resend-table tbody tr.is-selected {
+  background: rgba(215,177,90,0.2);
+}
+
+:root[data-theme='dark'] .rp-resend-empty {
+  color: rgba(230,235,240,0.62);
+}
 
 /* ── Footer ── */
 .rp-footer {

@@ -7,6 +7,7 @@ import '../design/ManualAdminInput.css';
 import AdminHeader from '../components/AdminHeader';
 import Footer from '../components/Footer';
 import axios from 'axios';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 interface Manager {
   id: number;
@@ -21,6 +22,11 @@ interface Application {
   remarks: string;
 }
 
+interface DropdownPropertyOption {
+  value: string;
+  is_default?: boolean;
+}
+
 interface OtherRequest {
   type: string;
   remarks: string;
@@ -32,6 +38,26 @@ interface ManualForm {
   position: string;
   dateHired: string;
   manager: string;
+}
+
+interface ManualRequestDetail {
+  id: number;
+  request_id?: string;
+  request_public_token?: string;
+  associate_name: string;
+  department: string;
+  position: string;
+  date_hired?: string;
+  manager?: string;
+  status?: string;
+  created_at?: string;
+  approval_date?: string;
+  completed_at?: string;
+  manager_comment?: string;
+  mis_remarks?: string;
+  input_source?: string;
+  applications?: Array<{ application: string; permission: string; remarks: string }>;
+  others?: Array<{ type: string; remarks: string }>;
 }
 
 const FALLBACK_DEPARTMENTS = [
@@ -57,17 +83,22 @@ const EMPTY_APPLICATION: Application = { application: "", property: "", remarks:
 const EMPTY_OTHER: OtherRequest = { type: "", remarks: "" };
 
 export default function ManualAdminInput() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [managers, setManagers] = useState<Manager[]>([]);
   const [applications, setApplications] = useState<Application[]>([{ ...EMPTY_APPLICATION }]);
   const [others, setOthers] = useState<OtherRequest[]>([{ ...EMPTY_OTHER }]);
   const [loading, setLoading] = useState(false);
+  const [loadingRecord, setLoadingRecord] = useState(false);
   const [departments, setDepartments] = useState<string[]>(FALLBACK_DEPARTMENTS);
   const [applicationsList, setApplicationsList] = useState<string[]>(FALLBACK_APPLICATIONS);
   const [otherTypes, setOtherTypes] = useState<string[]>(FALLBACK_OTHER_TYPES);
   const [properties, setProperties] = useState<string[]>(FALLBACK_PROPERTIES);
+  const [defaultProperty, setDefaultProperty] = useState(FALLBACK_PROPERTIES[0] ?? '');
   const [showConfirm, setShowConfirm] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [submittedRequestId, setSubmittedRequestId] = useState('');
+  const [editRequestId, setEditRequestId] = useState('');
 
   const [form, setForm] = useState<ManualForm>({
     associateName: '',
@@ -76,6 +107,8 @@ export default function ManualAdminInput() {
     dateHired: '',
     manager: '',
   });
+
+  const createApplicationRow = () => ({ application: '', property: defaultProperty, remarks: '' });
 
   const [optionCheckmarks, setOptionCheckmarks] = useState({
     approvalChecked: true,
@@ -91,6 +124,15 @@ export default function ManualAdminInput() {
   const [remarks, setRemarks] = useState({
     approvalRemarks: '',
   });
+
+  const isEditMode = Boolean(editRequestId);
+
+  const formatDateInput = (value?: string) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toISOString().split('T')[0];
+  };
 
 
 
@@ -110,23 +152,116 @@ export default function ManualAdminInput() {
         const nextApplications = Array.isArray(res.data?.application)
           ? res.data.application.map((item: { value: string }) => item.value)
           : [];
-        const nextProperties = Array.isArray(res.data?.property)
-         ? res.data.property.map((item: { value: string }) => item.value)
-            : [];
+        const propertyOptions: DropdownPropertyOption[] = Array.isArray(res.data?.property)
+          ? res.data.property.map((item: DropdownPropertyOption) => ({
+              value: item.value,
+              is_default: Boolean(item.is_default),
+            }))
+          : [];
+        const nextProperties = propertyOptions.map((item) => item.value);
+        const nextDefaultProperty = propertyOptions.find((item) => item.is_default)?.value ?? nextProperties[0] ?? FALLBACK_PROPERTIES[0] ?? '';
         const nextOtherTypes = Array.isArray(res.data?.other)
           ? res.data.other.map((item: { value: string }) => item.value)
-                  
           : [];
 
         if (nextDepartments.length) setDepartments(nextDepartments);
         if (nextApplications.length) setApplicationsList(nextApplications);
         if (nextOtherTypes.length) setOtherTypes(nextOtherTypes);
         if (nextProperties.length) setProperties(nextProperties);
+        setDefaultProperty(nextDefaultProperty);
+        setApplications((prev) => prev.map((item) => ({
+          ...item,
+          property: item.property || nextDefaultProperty,
+        })));
       })
       .catch(() => {
         toast.warning('Using default form dropdown values');
       });
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const requestId = params.get('editRequestId')?.trim() || '';
+
+    if (!requestId) {
+      setEditRequestId('');
+      return;
+    }
+
+    let active = true;
+    setEditRequestId(requestId);
+    setLoadingRecord(true);
+
+    axios
+      .get(`/api/requests/requests/${requestId}/details`, { withCredentials: true })
+      .then((res) => {
+        if (!active) return;
+
+        const record = res.data as ManualRequestDetail;
+        const source = String(record.input_source || '').trim().toLowerCase();
+        if (source !== 'manual' && source !== 'manual input') {
+          toast.error('Only manual input requests can be edited');
+          navigate('/repository');
+          return;
+        }
+
+        setForm({
+          associateName: record.associate_name || '',
+          department: record.department || '',
+          position: record.position || '',
+          dateHired: formatDateInput(record.date_hired),
+          manager: record.manager || '',
+        });
+
+        setApplications(
+          record.applications && record.applications.length
+            ? record.applications.map((item) => ({
+                application: item.application || '',
+                property: item.permission || '',
+                remarks: item.remarks || '',
+              }))
+            : [{ ...EMPTY_APPLICATION }]
+        );
+
+        setOthers(
+          record.others && record.others.length
+            ? record.others.map((item) => ({
+                type: item.type || '',
+                remarks: item.remarks || '',
+              }))
+            : [{ ...EMPTY_OTHER }]
+        );
+
+        const status = String(record.status || '').trim().toLowerCase();
+        setOptionCheckmarks({
+          approvalChecked: status === 'approved' || status === 'completed',
+          adminCompletedChecked: status === 'completed',
+        });
+
+        setDates({
+          dateSubmitted: formatDateInput(record.created_at) || new Date().toISOString().split('T')[0],
+          dateApprovedByManager: formatDateInput(record.approval_date),
+          dateAccessCreated: formatDateInput(record.completed_at),
+        });
+
+        setRemarks({
+          approvalRemarks: record.manager_comment || '',
+        });
+      })
+      .catch((error) => {
+        console.error('Error loading manual input record:', error);
+        toast.error('Failed to load record for editing');
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingRecord(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [location.search, navigate]);
 
   const updateForm = (field: keyof ManualForm, value: string) =>
     setForm(prev => ({ ...prev, [field]: value }));
@@ -140,7 +275,7 @@ export default function ManualAdminInput() {
     updateForm('manager', managername);
   };
 
-  const addApplication = () => setApplications(prev => [...prev, { ...EMPTY_APPLICATION }]);
+  const addApplication = () => setApplications(prev => [...prev, createApplicationRow()]);
   const removeApplication = (index: number) => setApplications(prev => prev.filter((_, i) => i !== index));
   const updateApplication = (index: number, field: keyof Application, value: string) =>
     setApplications(prev => prev.map((a, i) => i === index ? { ...a, [field]: value } : a));
@@ -245,19 +380,27 @@ export default function ManualAdminInput() {
         misPerson: null,
       };
 
-      const res = await axios.post(
-        `/api/manual-input`,
-        payload,
-        { withCredentials: true }
-      );
+      const res = isEditMode
+        ? await axios.put(
+            `/api/manual-input/${editRequestId}`,
+            payload,
+            { withCredentials: true }
+          )
+        : await axios.post(
+            `/api/manual-input`,
+            payload,
+            { withCredentials: true }
+          );
 
       setSubmittedRequestId(res.data?.requestID || res.data?.request_id || '');
-      toast.success('Record created successfully!');
-      resetForm();
+      toast.success(isEditMode ? 'Changes saved successfully!' : 'Record created successfully!');
+      if (!isEditMode) {
+        resetForm();
+      }
       setShowSuccess(true);
     } catch (err: any) {
       console.error("Error submitting manual input:", err);
-      toast.error(err.response?.data?.message || 'Failed to create record. Please try again.');
+      toast.error(err.response?.data?.message || (isEditMode ? 'Failed to save changes. Please try again.' : 'Failed to create record. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -265,7 +408,7 @@ export default function ManualAdminInput() {
 
   const resetForm = () => {
     setForm({ associateName: '', department: '', position: '', dateHired: '', manager: '' });
-    setApplications([{ ...EMPTY_APPLICATION }]);
+    setApplications([createApplicationRow()]);
     setOthers([{ ...EMPTY_OTHER }]);
     setOptionCheckmarks({ approvalChecked: true, adminCompletedChecked: false });
     setDates({
@@ -290,10 +433,17 @@ export default function ManualAdminInput() {
         <div className="success-modal-overlay" onClick={() => setShowSuccess(false)}>
           <div className="success-modal-content">
             <h2>Success</h2>
-            <p>Record created successfully!</p>
+            <p>{isEditMode ? 'Changes saved successfully!' : 'Record created successfully!'}</p>
             {submittedRequestId && <p><strong>Request ID:</strong> {submittedRequestId}</p>}
-            <button onClick={() => { setShowSuccess(false); resetForm(); }}>
-              Create Another Record
+            <button onClick={() => {
+              setShowSuccess(false);
+              if (isEditMode) {
+                navigate('/repository');
+                return;
+              }
+              resetForm();
+            }}>
+              {isEditMode ? 'Back to Repository' : 'Create Another Record'}
             </button>
           </div>
         </div>
@@ -302,8 +452,8 @@ export default function ManualAdminInput() {
       {showConfirm && (
         <div className="confirm-modal-overlay" onClick={() => setShowConfirm(false)}>
           <div className="confirm-modal-content">
-            <h2>Confirm Record Creation</h2>
-            <p>Please review the information before creating the record.</p>
+            <h2>{isEditMode ? 'Confirm Changes' : 'Confirm Record Creation'}</h2>
+            <p>{isEditMode ? 'Please review the information before saving the changes.' : 'Please review the information before creating the record.'}</p>
             <p><strong>Associate:</strong> {form.associateName}</p>
             <p><strong>Department:</strong> {form.department}</p>
             <p><strong>Position:</strong> {form.position}</p>
@@ -321,7 +471,7 @@ export default function ManualAdminInput() {
                 disabled={loading}
                 className="confirm"
               >
-                {loading ? 'Creating...' : 'Confirm & Create'}
+                {loading ? (isEditMode ? 'Saving...' : 'Creating...') : (isEditMode ? 'Confirm & Save Changes' : 'Confirm & Create')}
               </button>
             </div>
           </div>
@@ -330,11 +480,20 @@ export default function ManualAdminInput() {
 
       <div className="form-container">
         <div className="card form-page">
-          <p>Create a new access request record manually. Fields marked with <span className="required-asterisk">*</span> are required.</p>
+          <p>
+            {isEditMode ? (
+              <>Edit the manual access request record below. Fields marked with <span className="required-asterisk">*</span> are required.</>
+            ) : (
+              <>Create a new access request record manually. Fields marked with <span className="required-asterisk">*</span> are required.</>
+            )}
+          </p>
+
+          {loadingRecord && <p>Loading record details...</p>}
 
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (loadingRecord) return;
               if (!validateForm()) return;
               setShowConfirm(true);
             }}
@@ -581,10 +740,10 @@ export default function ManualAdminInput() {
             <div className="form-actions">
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || loadingRecord}
                 className="submit-btn"
               >
-                {loading ? 'Creating Record...' : 'Create Record'}
+                {loading ? (isEditMode ? 'Saving Changes...' : 'Creating Record...') : (isEditMode ? 'Save Changes' : 'Create Record')}
               </button>
             </div>
           </form>
