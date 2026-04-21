@@ -3,98 +3,44 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const auth = require('../middleware/auth');
-const nodemailer = require('nodemailer');
-const jwt = require('jsonwebtoken');
 const AuditLogService = require('../services/auditLog');
 
-const transporter = nodemailer.createTransport({
-  host: "mail.thebellevue.com",
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS,
-  },
-});
+function normalizeManualStatus(approvalStatus) {
+  const normalized = String(approvalStatus || '').trim().toLowerCase();
 
-const FRONTEND_BASE_URL = process.env.FRONTEND_URL || process.env.BASE_URL || 'http://localhost:5173';
+  if (normalized === 'completed') {
+    return 'completed';
+  }
 
-function buildStatusLink(requestPublicToken) {
-  return `${FRONTEND_BASE_URL}/request-status/${requestPublicToken}`;
+  if (normalized === 'approved') {
+    return 'approved';
+  }
+
+  return 'pending';
 }
 
-async function sendEmailWithAudit({
-  action,
-  entityType,
-  entityId,
-  recipient,
-  details,
-  mailOptions,
-  skipReason,
-  ipAddress,
-  userAgent,
-  adminId = null,
-}) {
-  if (!recipient) {
-    await AuditLogService.logAction({
-      adminId,
-      action: 'EMAIL_SKIPPED',
-      entityType,
-      entityId,
-      newValues: { recipient: null, skipReason: skipReason || 'recipient not provided' },
-      ipAddress,
-      userAgent,
-      details,
-    });
+function getStatusDates({ status, dateApprovedByManager, dateAccessCreated }) {
+  const approvalDate = status === 'approved' || status === 'completed'
+    ? (dateApprovedByManager || new Date().toISOString())
+    : null;
 
-    return { status: 'skipped', recipient: null, details };
-  }
+  const completedAt = status === 'completed'
+    ? (dateAccessCreated || approvalDate || new Date().toISOString())
+    : null;
 
-  try {
-    await transporter.sendMail(mailOptions);
-
-    await AuditLogService.logAction({
-      adminId,
-      action,
-      entityType,
-      entityId,
-      newValues: { recipient },
-      ipAddress,
-      userAgent,
-      details,
-    });
-
-    return { status: 'sent', recipient, details };
-  } catch (error) {
-    await AuditLogService.logAction({
-      adminId,
-      action: 'EMAIL_FAILED',
-      entityType,
-      entityId,
-      newValues: { recipient },
-      ipAddress,
-      userAgent,
-      details: `${details} - ${error.message}`,
-    });
-
-    return { status: 'failed', recipient, details, error: error.message };
-  }
+  return { approvalDate, completedAt };
 }
 
 // POST - Create a manual input record
 router.post('/', auth, async (req, res) => {
   const {
     associateName,
-    associateEmail,
     department,
     position,
     dateHired,
     managerName,
-    managerEmail,
     applications,
     others,
-    credentials,
-    credentialsDone,
     approvalStatus,
     dateSubmitted,
     dateApprovedByManager,
@@ -104,12 +50,12 @@ router.post('/', auth, async (req, res) => {
     misPerson,
   } = req.body;
 
-  const normalizedAssociateEmail = typeof associateEmail === 'string' ? associateEmail.trim() : '';
-  const normalizedManagerEmail = typeof managerEmail === 'string' ? managerEmail.trim() : '';
-  const isCompletedByAdmin = Boolean(credentialsDone);
-  const computedStatus = isCompletedByAdmin
-    ? 'completed'
-    : (approvalStatus === 'approved' ? 'approved' : 'pending');
+  const computedStatus = normalizeManualStatus(approvalStatus);
+  const { approvalDate, completedAt } = getStatusDates({
+    status: computedStatus,
+    dateApprovedByManager,
+    dateAccessCreated,
+  });
 
   // Validate required fields
   if (!associateName || !department || !position || !dateHired || !managerName) {
@@ -170,9 +116,9 @@ router.post('/', auth, async (req, res) => {
     const insertResult = await client.query(
       `INSERT INTO requests
          (request_id, associate_name, department, position, date_hired, manager,
-         requester_email, status, input_source, credentials_done, mis_personnel, created_at,
+         requester_email, status, input_source, mis_personnel, created_at,
          approval_date, manager_comment, mis_remarks, completed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING id, request_public_token`,
       [
         requestID,
@@ -181,18 +127,15 @@ router.post('/', auth, async (req, res) => {
         position,
         dateHired,
         managerName,
-        normalizedAssociateEmail || null,
+        null,
         computedStatus,
         'manual',
-        isCompletedByAdmin,
         misPerson ? parseInt(misPerson) : req.user.id,
         dateSubmitted || new Date().toISOString(),
-        (computedStatus === 'approved' || computedStatus === 'completed')
-          ? (dateApprovedByManager || new Date().toISOString())
-          : null,
+        approvalDate,
         managerComment || null,
         misRemarks || null,
-        isCompletedByAdmin ? (dateAccessCreated || new Date().toISOString()) : null,
+        completedAt,
       ]
     );
 
@@ -221,137 +164,7 @@ router.post('/', auth, async (req, res) => {
         )
       );
 
-    // Insert credentials if any
-    const credentialInserts = (credentials || [])
-      .filter(c => c.application && c.username)
-      .map(c =>
-        client.query(
-          `INSERT INTO application_credentials (request_id, application, username, password)
-           VALUES ($1, $2, $3, $4)`,
-          [parentId, c.application, c.username, c.password || null]
-        )
-      );
-
-    await Promise.all([...appInserts, ...otherInserts, ...credentialInserts]);
-
-    const statusLink = buildStatusLink(requestPublicToken);
-    const emailStatuses = [];
-
-    if (isCompletedByAdmin) {
-      emailStatuses.push({
-        status: 'skipped',
-        recipient: null,
-        details: 'Emails skipped because admin marked this manual request as completed',
-      });
-
-      await AuditLogService.logAction({
-        adminId: req.user.id,
-        action: 'EMAIL_SKIPPED',
-        entityType: 'request',
-        entityId: requestID,
-        newValues: { reason: 'manual request marked completed by admin' },
-        ipAddress: req.clientIp,
-        userAgent: req.userAgent,
-        details: `All emails skipped for manual request ${requestID} because it was marked completed by admin`,
-      });
-    } else {
-      emailStatuses.push(await sendEmailWithAudit({
-        action: 'EMAIL_SENT',
-        entityType: 'request',
-        entityId: requestID,
-        recipient: normalizedAssociateEmail,
-        skipReason: 'associate email not provided',
-        ipAddress: req.clientIp,
-        userAgent: req.userAgent,
-        details: `Requester confirmation email for manual request ${requestID}`,
-        mailOptions: normalizedAssociateEmail ? {
-          from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
-          to: normalizedAssociateEmail,
-          subject: `Request Submitted Successfully (Ref: ${requestID})`,
-          html: `
-            <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
-              <div style="text-align:center;margin-bottom:20px;">
-                <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
-              </div>
-              <h2 style="text-align:center;color:#333;">Request Submitted</h2>
-              <p>Hello <b>${associateName}</b>,</p>
-              <p>Your access authorization request has been submitted successfully.</p>
-              <p><strong>Request ID:</strong> ${requestID}</p>
-              <div style="text-align:center;margin:30px 0;">
-                <a href="${statusLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">
-                  Track Request Status
-                </a>
-              </div>
-              <p>Thank you,<br/>MIS Department</p>
-            </div>
-          `,
-          attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
-        } : null,
-      }));
-    }
-
-    // If approval status is set to approved, set the approval_date
-    if (computedStatus === 'approved' || computedStatus === 'completed') {
-      await client.query(
-        `UPDATE requests
-         SET status = $1, approval_date = $2
-         WHERE id = $3`,
-        [computedStatus, dateApprovedByManager || new Date().toISOString(), parentId]
-      );
-    } else if (!isCompletedByAdmin && normalizedManagerEmail) {
-      if (!process.env.JWT_SECRET) {
-        await AuditLogService.logAction({
-          adminId: req.user.id,
-          action: 'EMAIL_SKIPPED',
-          entityType: 'request',
-          entityId: requestID,
-          newValues: { recipient: normalizedManagerEmail || null },
-          ipAddress: req.clientIp,
-          userAgent: req.userAgent,
-          details: `Manager review email skipped for manual request ${requestID} because JWT_SECRET is not configured`
-        });
-
-        emailStatuses.push({ status: 'skipped', recipient: normalizedManagerEmail || null, details: 'JWT_SECRET is not configured' });
-      } else {
-        const token = jwt.sign(
-          { requestID, type: 'manager_review' },
-          process.env.JWT_SECRET,
-          { expiresIn: '100d' }
-        );
-
-        const managerReviewLink = `${FRONTEND_BASE_URL}/managerReview/${token}`;
-        emailStatuses.push(await sendEmailWithAudit({
-          action: 'EMAIL_SENT',
-          entityType: 'request',
-          entityId: requestID,
-          recipient: normalizedManagerEmail,
-          ipAddress: req.clientIp,
-          userAgent: req.userAgent,
-          details: `Manager review email for manual request ${requestID}`,
-          mailOptions: {
-            from: `"TBM-MIS Access Authorization" <${process.env.EMAIL_USER}>`,
-            to: normalizedManagerEmail,
-            subject: `Pending Access Authorization Request (Ref: ${requestID})`,
-            html: `
-              <div style="max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;padding:20px;font-family:Arial,sans-serif;background-color:#f9f9f9;">
-                <div style="text-align:center;margin-bottom:20px;">
-                  <img src="cid:logo" alt="Company Logo" style="max-height:80px;">
-                </div>
-                <h2 style="text-align:center;color:#333;">Access Authorization Request</h2>
-                <p>Hello <b>${managerName}</b>,</p>
-                <p>A manual access request for <b>${associateName}</b> has been created and is awaiting your approval.</p>
-                <p><strong>Request ID:</strong> ${requestID}</p>
-                <div style="text-align:center;margin:30px 0;">
-                  <a href="${managerReviewLink}" style="background-color:#B2892E;color:white;padding:12px 24px;text-decoration:none;border-radius:5px;font-weight:bold;display:inline-block;">Review Request</a>
-                </div>
-                <p>Thank you,<br/>MIS Department</p>
-              </div>
-            `,
-            attachments: [{ filename: 'logo.png', path: './public/logo.png', cid: 'logo' }]
-          }
-        }));
-      }
-    }
+    await Promise.all([...appInserts, ...otherInserts]);
 
     await client.query('COMMIT');
 
@@ -366,10 +179,8 @@ router.post('/', auth, async (req, res) => {
         position,
         date_hired: dateHired,
         manager: managerName,
-        requester_email: normalizedAssociateEmail || null,
         status: computedStatus,
         input_source: 'manual',
-        credentials_done: isCompletedByAdmin,
         mis_personnel: misPerson ? parseInt(misPerson, 10) : req.user.id
       },
       ipAddress: req.clientIp,
@@ -382,14 +193,176 @@ router.post('/', auth, async (req, res) => {
       requestID: requestID,
       request_id: requestID,
       request_public_token: requestPublicToken,
-      emailStatuses,
     });
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error('Error creating manual input record:', err);
-    res.status(500).json({
-      error: err.message || 'Failed to create record',
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+// PUT - Update a manual input record
+router.put('/:id', auth, async (req, res) => {
+  const { id } = req.params;
+  const {
+    associateName,
+    department,
+    position,
+    dateHired,
+    managerName,
+    applications,
+    others,
+    approvalStatus,
+    dateSubmitted,
+    dateApprovedByManager,
+    dateAccessCreated,
+    managerComment,
+    misRemarks,
+    misPerson,
+  } = req.body;
+
+  const computedStatus = normalizeManualStatus(approvalStatus);
+  const { approvalDate, completedAt } = getStatusDates({
+    status: computedStatus,
+    dateApprovedByManager,
+    dateAccessCreated,
+  });
+
+  if (!associateName || !department || !position || !dateHired || !managerName) {
+    return res.status(400).json({
+      message: 'Missing required fields: associateName, department, position, dateHired, managerName',
     });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    const beforeResult = await client.query(
+      `SELECT id, request_id, input_source, associate_name, department, position, date_hired, manager,
+              status, created_at, approval_date, completed_at, manager_comment, mis_remarks, mis_personnel
+       FROM requests
+       WHERE id = $1`,
+      [id]
+    );
+
+    if (!beforeResult.rows.length) {
+      return res.status(404).json({ message: 'Request not found' });
+    }
+
+    const before = beforeResult.rows[0];
+    const source = String(before.input_source || '').trim().toLowerCase();
+    if (source !== 'manual' && source !== 'manual input') {
+      return res.status(400).json({ message: 'Only manual input requests can be edited' });
+    }
+
+    await client.query('BEGIN');
+
+    await client.query(
+      `UPDATE requests
+       SET associate_name = $1,
+           department = $2,
+           position = $3,
+           date_hired = $4,
+           manager = $5,
+           requester_email = NULL,
+           status = $6,
+           input_source = 'manual',
+           mis_personnel = $7,
+           created_at = $8,
+           approval_date = $9,
+           manager_comment = $10,
+           mis_remarks = $11,
+           completed_at = $12
+       WHERE id = $13`,
+      [
+        associateName,
+        department,
+        position,
+        dateHired,
+        managerName,
+        computedStatus,
+        misPerson ? parseInt(misPerson, 10) : req.user.id,
+        dateSubmitted || before.created_at || new Date().toISOString(),
+        approvalDate,
+        managerComment || null,
+        misRemarks || null,
+        completedAt,
+        id,
+      ]
+    );
+
+    await client.query('DELETE FROM application_requests WHERE request_id = $1', [id]);
+    await client.query('DELETE FROM other_requests WHERE request_id = $1', [id]);
+
+    const appInserts = (applications || [])
+      .filter((a) => a && a.application)
+      .map((a) => client.query(
+        `INSERT INTO application_requests (request_id, application, permission, remarks)
+         VALUES ($1, $2, $3, $4)`,
+        [id, a.application, a.property || a.permission || null, a.remarks]
+      ));
+
+    const otherInserts = (others || [])
+      .filter((o) => o && o.type)
+      .map((o) => client.query(
+        `INSERT INTO other_requests (request_id, type, remarks)
+         VALUES ($1, $2, $3)`,
+        [id, o.type, o.remarks]
+      ));
+
+    await Promise.all([...appInserts, ...otherInserts]);
+    await client.query('COMMIT');
+
+    const requestID = before.request_id || String(id);
+
+    await AuditLogService.logAction({
+      adminId: req.user.id,
+      action: 'UPDATE',
+      entityType: 'request',
+      entityId: requestID,
+      oldValues: {
+        associate_name: before.associate_name,
+        department: before.department,
+        position: before.position,
+        date_hired: before.date_hired,
+        manager: before.manager,
+        status: before.status,
+        created_at: before.created_at,
+        approval_date: before.approval_date,
+        completed_at: before.completed_at,
+        manager_comment: before.manager_comment,
+        mis_remarks: before.mis_remarks,
+        mis_personnel: before.mis_personnel,
+      },
+      newValues: {
+        associate_name: associateName,
+        department,
+        position,
+        date_hired: dateHired,
+        manager: managerName,
+        status: computedStatus,
+        created_at: dateSubmitted || before.created_at || new Date().toISOString(),
+        approval_date: approvalDate,
+        completed_at: completedAt,
+        manager_comment: managerComment || null,
+        mis_remarks: misRemarks || null,
+        mis_personnel: misPerson ? parseInt(misPerson, 10) : req.user.id,
+      },
+      ipAddress: req.clientIp,
+      userAgent: req.userAgent,
+      details: `Manual request ${requestID} updated`,
+    });
+
+    res.json({
+      message: 'Record updated successfully',
+      requestID,
+      request_id: requestID,
+      request_public_token: before.request_public_token || null,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
   } finally {
     client.release();
   }

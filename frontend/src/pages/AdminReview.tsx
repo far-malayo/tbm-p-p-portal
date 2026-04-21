@@ -6,17 +6,19 @@ import "../design/AdminReview.css";
 import "../design/Global.css";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import axios from "axios";
 
 
 interface Application {
+  id?: number;
   application: string;
   permission: string;
   remarks: string;
 }
 
 interface Other {
+  id?: number;
   type: string;
   remarks: string;
 }
@@ -25,6 +27,28 @@ interface Admin {
   id: number;
   name: string;
   email: string;
+  role?: string;
+  property_employed?: string;
+}
+
+interface ForwardingInfo {
+  id: number;
+  status?: string;
+  from_admin_id: number;
+  from_admin_name: string;
+  from_admin_property?: string;
+  to_admin_id: number;
+  to_admin_name: string;
+  to_admin_property?: string;
+  returned_by_admin_name?: string;
+  forward_scope: "whole" | "selected";
+  selected_applications?: string[];
+  selected_others?: string[];
+  forward_message?: string;
+  return_message?: string;
+  created_at?: string;
+  returned_at?: string;
+  returned_by_property?: string;
 }
 
 interface MISRequest {
@@ -32,6 +56,7 @@ interface MISRequest {
   associate_name: string;
   requester_email?: string;
   department: string;
+  property_employed?: string;
   position: string;
   date_hired: string;
   manager: string;
@@ -44,25 +69,41 @@ interface MISRequest {
   mis_name?: string;
   completed_at?: string;
   mis_remarks?: string;
+  adminList?: Admin[];
+  currentAdmin?: Admin;
+  activeForwarding?: ForwardingInfo | null;
+  latestForwarding?: ForwardingInfo | null;
+  isForwardedView?: boolean;
+  canReturn?: boolean;
+  canForward?: boolean;
+  canComplete?: boolean;
+  waitingForReturn?: boolean;
+  isForwardSourcePropertyPeer?: boolean;
+  isReturnedPropertyPeer?: boolean;
+  returnTargetAdminId?: number | null;
+  returnTargetName?: string;
+  returnTargetProperty?: string;
 }
 
 type PageState = "loading" | "loaded" | "error";
 
+const formatParty = (name?: string, property?: string) =>
+  name ? `${name}${property ? ` (${property})` : ""}` : "-";
+
+const getForwardScopeLabel = (scope?: "whole" | "selected") =>
+  scope === "whole" ? "Whole request" : "Selected items";
+
+const samePropertyLabel = (left?: string, right?: string) =>
+  String(left || "").trim().toLowerCase() === String(right || "").trim().toLowerCase();
+
 export default function MISReview() {
   const { token } = useParams<{ token: string }>();
-  const [searchParams] = useSearchParams();
-  const fromAdmin = searchParams.get("fromAdmin") === "1";
 
   const [request, setRequest]     = useState<MISRequest | null>(null);
   const [pageState, setPageState] = useState<PageState>("loading");
   const [errorMsg, setErrorMsg]   = useState("");
 
-  // Auth state — kept only in memory, never persisted
-  const [loggedInAdmin, setLoggedInAdmin] = useState<Admin | null>(null);
-  const [authToken, setAuthToken]         = useState<string>("");
-
-  const [showLoginModal, setShowLoginModal] = useState(false);
-  const [showPopup, setShowPopup]           = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // ── Fetch the MIS request ─────────────────────────────────────────────────
   useEffect(() => {
@@ -75,7 +116,7 @@ export default function MISReview() {
     axios.get(`/api/requests/mis/${token}`)
       .then(res => {
         const { adminList, ...requestData } = res.data;
-        setRequest(requestData);
+        setRequest({ ...requestData, adminList });
         setPageState("loaded");
       })
       .catch(err => {
@@ -83,36 +124,7 @@ export default function MISReview() {
         setErrorMsg(err.response?.data?.error || err.message || "Unknown error");
         setPageState("error");
       });
-  }, [token, fromAdmin]);
-
-  // ── Auto-login when arriving from the repository ──────────────────────────
-  // If ?fromAdmin=1 is present, the admin is already authenticated via session
-  // cookie. Silently fetch their identity so the login modal is never shown.
-  useEffect(() => {
-    if (!fromAdmin) return;
-
-    axios.get(`/api/auth/me`, { withCredentials: true })
-      .then(res => {
-        setLoggedInAdmin(res.data);
-        // authToken stays empty — the session cookie is used instead for /complete
-        setAuthToken("");
-      })
-      .catch(() => {
-        // Session expired or cookie missing — fall back to manual login
-        toast.info("Session expired. Please log in to continue.");
-      });
-  }, [fromAdmin]);
-
-  useEffect(() => {
-    if (
-      pageState !== "loaded" ||
-      !fromAdmin ||
-      request?.status !== "completed"
-    ) {
-      return;
-    }
-
-  }, [pageState, fromAdmin, request?.status]);
+  }, [token, reloadKey]);
 
   const formatDate = (val?: string) => {
     if (!val) return "";
@@ -124,7 +136,56 @@ export default function MISReview() {
 
   const statusLabel = (request?.status ?? "approved").toUpperCase();
   const statusClass = (request?.status ?? "approved").toLowerCase();
-
+  const activeForwarding = request?.activeForwarding || null;
+  const latestForwarding = request?.latestForwarding || null;
+  const isSourcePropertyAdminView = Boolean(
+    activeForwarding &&
+    request?.currentAdmin &&
+    (
+      Number(activeForwarding.from_admin_id) === Number(request.currentAdmin.id) ||
+      request?.isForwardSourcePropertyPeer
+    )
+  );
+  const isReturnedSourcePropertyView = Boolean(
+    !activeForwarding &&
+    latestForwarding?.status === "returned" &&
+    request?.currentAdmin &&
+    samePropertyLabel(
+      request.currentAdmin.property_employed,
+      latestForwarding.from_admin_property || request.property_employed || ""
+    )
+  );
+  const stateBadgeSource = isSourcePropertyAdminView
+    ? activeForwarding
+    : isReturnedSourcePropertyView
+      ? latestForwarding
+      : null;
+  const showStateBadge = Boolean(stateBadgeSource);
+  const forwardedStateLabel = stateBadgeSource?.status === "returned" ? "Received" : "Forwarded";
+  const normalizedForwardedAppSet = new Set(
+    (stateBadgeSource?.selected_applications || [])
+      .map((value) => String(value || "").trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const normalizedForwardedOtherSet = new Set(
+    (stateBadgeSource?.selected_others || [])
+      .map((value) => String(value || "").trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const isForwardedApplication = (app: Application, index: number) => {
+    if (!showStateBadge) return false;
+    if (stateBadgeSource?.forward_scope === "whole") return true;
+    const idKey = String(app.id ?? index + 1).trim().toLowerCase();
+    const nameKey = String(app.application || "").trim().toLowerCase();
+    return normalizedForwardedAppSet.has(idKey) || normalizedForwardedAppSet.has(nameKey);
+  };
+  const isForwardedOther = (item: Other, index: number) => {
+    if (!showStateBadge) return false;
+    if (stateBadgeSource?.forward_scope === "whole") return true;
+    const idKey = String(item.id ?? index + 1).trim().toLowerCase();
+    const typeKey = String(item.type || "").trim().toLowerCase();
+    return normalizedForwardedOtherSet.has(idKey) || normalizedForwardedOtherSet.has(typeKey);
+  };
   // ── Page states ───────────────────────────────────────────────────────────
 
   if (pageState === "loading") return null;
@@ -144,9 +205,65 @@ export default function MISReview() {
   // ── Completed view ────────────────────────────────────────────────────────
 
   if (request.status === "completed") {
+    const latestForwarding = request.latestForwarding || null;
+    const completedByProperty = request.currentAdmin?.property_employed || request.property_employed;
+    const processSteps = [] as Array<{
+      key: string;
+      label: string;
+      title: string;
+      description: string;
+      detail?: string;
+      tone?: "forward" | "return" | "complete" | "manager";
+    }>;
+
+    if (request.manager_comment) {
+      processSteps.push({
+        key: "manager",
+        label: "Manager",
+        title: "Manager approved the request",
+        description: request.manager_comment,
+        detail: `${request.manager} · ${formatDate(request.approval_date ?? request.created_at)}`,
+        tone: "manager",
+      });
+    }
+
+    if (latestForwarding) {
+      processSteps.push({
+        key: "forward",
+        label: "Forward",
+        title: `Forwarded to ${latestForwarding.to_admin_property || "another property"}`,
+        description: latestForwarding.forward_message || "No forwarding message provided.",
+        detail: `${latestForwarding.from_admin_name}${latestForwarding.from_admin_property ? ` (${latestForwarding.from_admin_property})` : ""} · ${formatDate(latestForwarding.created_at)}`,
+        tone: "forward",
+      });
+
+      if (latestForwarding.status === "returned") {
+        const returnedByLabel = latestForwarding.returned_by_admin_name
+          ? `${latestForwarding.returned_by_admin_name}${latestForwarding.returned_by_property ? ` (${latestForwarding.returned_by_property})` : ""}`
+          : (latestForwarding.returned_by_property || latestForwarding.to_admin_property || "the receiver property");
+        processSteps.push({
+          key: "return",
+          label: "Return",
+          title: `Returned to ${latestForwarding.from_admin_property || "the originalproperty"}`,
+          description: latestForwarding.return_message || "No return message provided.",
+          detail: `${returnedByLabel} · ${formatDate(latestForwarding.returned_at)}`,
+          tone: "return",
+        });
+      }
+    }
+
+    processSteps.push({
+      key: "complete",
+      label: "Complete",
+      title: `Completed by ${request.mis_name || "MIS"}${completedByProperty ? ` (${completedByProperty})` : ""}`,
+      description: request.mis_remarks || "Request completed successfully.",
+      detail: formatDate(request.completed_at),
+      tone: "complete",
+    });
+
     return (
       <div className="public-request-shell">
-        <Header isAdminMode={fromAdmin} />
+        <Header />
         <ToastContainer
           position="top-right"
           autoClose={3000}
@@ -174,6 +291,8 @@ export default function MISReview() {
                 <span>{request.associate_name}</span>
                 <strong>Department</strong>
                 <span>{request.department}</span>
+                <strong>Property Employed</strong>
+                <span>{request.property_employed || '-'}</span>
                 <strong>Position</strong>
                 <span>{request.position}</span>
                 <strong>Date Hired</strong>
@@ -185,12 +304,21 @@ export default function MISReview() {
             </section>
 
             <section className="admin-review-section">
-              <h3>Request Completed</h3>
-              <div className="admin-review-grid">
-                <strong>Completed By</strong>
-                <span>{request.mis_name ?? ""}</span>
-                <strong>Completion Date</strong>
-                <span>{formatDate(request.completed_at)}</span>
+              <h3>Process History</h3>
+              <div className="mis-history-timeline">
+                {processSteps.map((step) => (
+                  <div key={step.key} className={`mis-history-step mis-history-step--${step.tone || "complete"}`}>
+                    <div className="mis-history-marker" aria-hidden="true" />
+                    <div className="mis-history-card">
+                      <div className="mis-history-head">
+                        <span className="mis-history-label">{step.label}</span>
+                        {step.detail ? <span className="mis-history-detail">{step.detail}</span> : null}
+                      </div>
+                      <h4>{step.title}</h4>
+                      <p>{step.description}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </section>
           </div>
@@ -203,8 +331,8 @@ export default function MISReview() {
   // ── Active request view ───────────────────────────────────────────────────
 
   return (
-    <div className="mis-main">
-      <Header isAdminMode={!!loggedInAdmin} />
+    <div className="mis-page">
+      <Header />
 
       <ToastContainer
         position="top-right"
@@ -213,395 +341,580 @@ export default function MISReview() {
         toastStyle={{ fontFamily: 'Josefin Sans, sans-serif' }}
       />
 
-      <div className="mis-container">
-        <div className="mis-card">
-          <h2 className="mis-title">ACCESS AUTHORIZATION REQUEST CREATION</h2>
-
-          {/* Always visible: basic associate info */}
-          <section className="mis-associate-info">
-            <h3>Associate Information</h3>
-            <div className="mis-info-grid">
-              {loggedInAdmin ? (
-                <>
-                  <label>Request ID</label>
-                  <input type="text" value={request.request_id ?? ""} readOnly />
-                </>
-              ) : null}
-              <label>Associate Name</label>
-              <input value={request.associate_name} readOnly />
-              {loggedInAdmin ? (
-                <>
-                  <label>Requester Email</label>
-                  <input type="text" value={request.requester_email?.trim() || "Not provided"} readOnly />
-                </>
-              ) : null}
-              <label>Department</label>
-              <input type="text" value={request.department} readOnly />
-              {loggedInAdmin ? (
-                <>
-                  <label>Position</label>
-                  <input type="text" value={request.position} readOnly />
-                  <label>Date Hired</label>
-                  <input type="text" value={formatDate(request.date_hired)} readOnly />
-                </>
-              ) : null}
-              <label>Request Date</label>
-              <input type="text" value={formatDate(request.created_at)} readOnly />
+      <main className="mis-review-shell">
+        <div className="mis-review-hero">
+          <div className="mis-review-hero-copy">
+            <div className="mis-section-kicker">Access authorization</div>
+            <h1>Review Request</h1>
+            <p>
+              Review the associate details, check the request scope, and complete or forward the request below.
+            </p>
+          </div>
+          <div className="mis-review-hero-status">
+            <span className={`public-status-pill ${statusClass}`}>{statusLabel}</span>
+            <div className="mis-review-hero-meta">
+              <div>
+                <span>Request ID</span>
+                <strong>{request.request_id ?? "-"}</strong>
+              </div>
+              <div>
+                <span>Request Date</span>
+                <strong>{formatDate(request.created_at)}</strong>
+              </div>
+              <div>
+                <span>Property</span>
+                <strong>{request.property_employed || "-"}</strong>
+              </div>
             </div>
-          </section>
+          </div>
+        </div>
 
-          {/* Always visible: access requests */}
-          <section className="mis-access-requests">
-            <h3>Access Requests</h3>
-
-            {request.applications.map((app, i) => (
-              <div className="mis-request-entry" key={i}>
-                <div className="mis-app-row">
-                  <label>Application</label>
-                  <input type="text" value={app.application} readOnly />
-                  <label>Property</label>
-                  <input type="text" value={app.permission} readOnly />
-                </div>
-                <div className="mis-remarks-row">
-                  <label>Permission & Rights</label>
-                  <textarea value={app.remarks} readOnly />
+        <div className="mis-review-layout">
+          <div className="mis-review-main">
+            <section className="mis-review-card mis-associate-info mis-review-card--details">
+              <div className="mis-card-head">
+                <div>
+                  <div className="mis-section-title">Associate Profile</div>
                 </div>
               </div>
-            ))}
+              <div className="mis-review-grid">
+                <strong>Associate Name</strong>
+                <span>{request.associate_name}</span>
+                <strong>Department</strong>
+                <span>{request.department}</span>
+                <strong>Position</strong>
+                <span>{request.position}</span>
+                <strong>Date Hired</strong>
+                <span>{formatDate(request.date_hired)}</span>
+                <strong>Associate Email</strong>
+                <span>{request.requester_email?.trim() || "Not provided"}</span>
+              </div>
+            </section>
 
-            {request.others?.length ? (
-              <div className="mis-other-req">
-                {request.others.map((item, i) => (
+            <section className="mis-review-card mis-access-requests mis-review-card--access">
+              <div className="mis-card-head">
+                <div>
+                  <div className="mis-section-title">Requested Access</div>
+                </div>
+              </div>
+
+              <div className="mis-request-list">
+                {request.applications.map((app, i) => (
                   <div className="mis-request-entry" key={i}>
-                    <div className="mis-other-row">
-                      <label>Others</label>
-                      <input type="text" value={item.type} readOnly />
-                      <label>Remarks</label>
-                      <textarea value={item.remarks} readOnly />
+                    <div className="mis-request-entry-head">
+                      <div className="mis-request-entry-title">Application Request {i + 1}</div>
+                      {showStateBadge && (
+                        <span className={`mis-item-state ${isForwardedApplication(app, i) ? "is-forwarded" : "is-created"}`}>
+                          {isForwardedApplication(app, i) ? forwardedStateLabel : "Created"}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mis-review-grid mis-review-grid--request">
+                      <strong>Application</strong>
+                      <span>{app.application}</span>
+                      <strong>Property</strong>
+                      <span>{app.permission}</span>
+                      <strong>Permission & Rights</strong>
+                      <span>{app.remarks || "No remarks provided."}</span>
                     </div>
                   </div>
                 ))}
+
+                {request.others?.length ? (
+                  <div className="mis-other-req">
+                    {request.others.map((item, i) => (
+                      <div className="mis-request-entry" key={i}>
+                        <div className="mis-request-entry-head">
+                          <div className="mis-request-entry-title">Other Request {i + 1}</div>
+                          {showStateBadge && (
+                            <span className={`mis-item-state ${isForwardedOther(item, i) ? "is-forwarded" : "is-created"}`}>
+                              {isForwardedOther(item, i) ? forwardedStateLabel : "Created"}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mis-review-grid mis-review-grid--request">
+                          <strong>Type</strong>
+                          <span>{item.type}</span>
+                          <strong>Remarks</strong>
+                          <span>{item.remarks || "No remarks provided."}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </section>
+            </section>
 
-          {/* Always visible: manager approval */}
-          <section className="mis-approval-section">
-            <h3>Manager Approval Information</h3>
-            <div className="mis-approval-grid">
-              <label>Manager Name</label>
-              <input
-                className="mis-info-value"
-                value={request.manager}
-                readOnly
-              />
-
-              <label>Decision</label>
-              <span className="mis-approved-badge">APPROVED</span>
-
-              <label>Approval Date</label>
-              <input
-                className="mis-info-value"
-                value={formatDate(request.approval_date ?? request.created_at)}
-                readOnly
-              />
-
-              <label>Manager Remarks</label>
-              <textarea
-                className="mis-info-value"
-                value={request.manager_comment ?? ""}
-                readOnly
-              />
-            </div>
-          </section>
-
-          {/* Auth-gated section */}
-          {!loggedInAdmin ? (
-            <div className="mis-btn-row">
-              <button className="mis-create-btn" onClick={() => setShowLoginModal(true)}>
-                Log In to Create Access
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="mis-auth-banner">
-                <span className="mis-auth-label">Logged in as</span>
-                <strong>{loggedInAdmin.name}</strong>
+            <section className="mis-review-card mis-approval-section mis-review-card--approval">
+              <div className="mis-card-head">
+                <div>
+                  <div className="mis-section-title">Manager Decision</div>
+                </div>
               </div>
-
-              <div className="mis-btn-row">
-                <button className="mis-create-btn" onClick={() => setShowPopup(true)}>
-                  Create Access
-                </button>
+              <div className="mis-review-grid">
+                <strong>Manager Name</strong>
+                <span>{request.manager}</span>
+                
+                <strong>Approval Date</strong>
+                <span>{formatDate(request.approval_date ?? request.created_at)}</span>
+                <strong>Manager Remarks</strong>
+                <span>{request.manager_comment ?? "No remarks provided."}</span>
               </div>
-            </>
-          )}
-        </div>
-      </div>
+            </section>
 
-      {/* Login modal — only shown when NOT arriving from the repository */}
-      {showLoginModal && (
-        <LoginModal
-          onClose={() => setShowLoginModal(false)}
-          onSuccess={(admin, token) => {
-            setLoggedInAdmin(admin);
-            setAuthToken(token);
-            setShowLoginModal(false);
-            toast.success(`Welcome, ${admin.name}`);
-          }}
-        />
-      )}
+            {request.activeForwarding && (
+              <section className="mis-review-card mis-forwarding-section">
+                <div className="mis-section-heading">
+                  <div>
+                    <div className="mis-section-kicker">Property route</div>
+                    <h3>Active Forwarding</h3>
+                  </div>
+                  <span className="mis-forwarding-pill">
+                    {getForwardScopeLabel(request.activeForwarding.forward_scope)}
+                  </span>
+                </div>
 
-      {/* Account creation popup */}
-      {showPopup && loggedInAdmin && (
-        <AccountCreationPopup
+                <div className="mis-forwarding-route">
+                  <div className="mis-forwarding-node">
+                    <span>From</span>
+                    <strong>{formatParty(request.activeForwarding.from_admin_name)}</strong>
+                    <small>{request.activeForwarding.from_admin_property || "Unknown property"}</small>
+                  </div>
+
+                  <div className="mis-forwarding-arrow" aria-hidden="true">→</div>
+
+                  <div className="mis-forwarding-node mis-forwarding-node--target">
+                    <span>To</span>
+                    <strong>{formatParty(request.activeForwarding.to_admin_property)}</strong>
+                    <small>
+                      {request.activeForwarding.selected_applications?.length || 0} applications, {request.activeForwarding.selected_others?.length || 0} other items
+                    </small>
+                  </div>
+                </div>
+
+                <div className="mis-forwarding-message-card">
+                  <div className="mis-forwarding-label">Forward Message</div>
+                  <p>{request.activeForwarding.forward_message || "No forwarding message provided."}</p>
+                </div>
+              </section>
+            )}
+
+          </div>
+
+          <aside className="mis-review-sidebar">
+            <ActionPanel
           token={token!}
-          authToken={authToken}
-          applications={request.applications}
-          loggedInAdmin={loggedInAdmin}
-          onClose={() => setShowPopup(false)}
-          onComplete={(remarks) => {
+          request={request}
+          onComplete={(updatedStatus, selectedAdminName, remarks, selectedProperty) => {
             setRequest(prev => prev ? {
               ...prev,
-              status: "completed",
-              mis_name: loggedInAdmin.name,
-              completed_at: new Date().toISOString(),
+              status: updatedStatus,
+              mis_name: selectedAdminName,
+              property_employed: selectedProperty,
+              completed_at: updatedStatus === "completed" ? new Date().toISOString() : prev.completed_at,
               mis_remarks: remarks,
             } : null);
+            setReloadKey((prev) => prev + 1);
           }}
         />
-      )}
+          </aside>
+        </div>
+      </main>
 
       <Footer />
     </div>
   );
 }
 
-// ── Login Modal ───────────────────────────────────────────────────────────────
-
-function LoginModal({
-  onClose,
-  onSuccess,
-}: {
-  onClose: () => void;
-  onSuccess: (admin: Admin, token: string) => void;
-}) {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading]   = useState(false);
-
-  const handleLogin = async () => {
-    if (!username.trim() || !password.trim()) {
-      toast.error("Please enter username and password");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await axios.post(
-        `/api/auth/login`,
-        { username, password },
-        { withCredentials: true }
-      );
-
-      const { token, user } = res.data;
-      onSuccess(user, token);
-    } catch (err: any) {
-      console.error("Login failed:", err);
-      toast.error(err.response?.data?.message || "Invalid credentials");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="confirm-overlay">
-      <div className="confirm-modal">
-        <h3>MIS Login</h3>
-        <p>Log in to proceed with access creation.</p>
-
-        <div className="mis-modal-row">
-          <label className="me-label">Username</label>
-          <input
-            type="text"
-            placeholder="Enter username"
-            value={username}
-            onChange={e => setUsername(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && handleLogin()}
-          />
-        </div>
-
-        <div className="mis-modal-row">
-          <label className="me-label">Password</label>
-          <input
-            type="password"
-            placeholder="Enter password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            onKeyDown={e => e.key === "Enter" && handleLogin()}
-          />
-        </div>
-
-        <div className="confirm-actions">
-          <button className="confirm-yes" onClick={handleLogin} disabled={loading}>
-            {loading ? "Logging in..." : "Log In"}
-          </button>
-          <button className="confirm-no" onClick={onClose} disabled={loading}>
-            Cancel
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Account Creation Popup ────────────────────────────────────────────────────
-
-function AccountCreationPopup({
+function ActionPanel({
   token,
-  authToken,
-  applications,
-  loggedInAdmin,
-  onClose,
+  request,
   onComplete,
 }: {
   token: string;
-  authToken: string;
-  applications: Application[];
-  loggedInAdmin: Admin;
-  onClose: () => void;
-  onComplete: (remarks: string) => void;
+  request: MISRequest;
+  onComplete: (status: string, adminName: string, remarks: string, selectedProperty: string) => void;
 }) {
-  const [creds, setCreds] = useState<{ username: string; password: string }[]>(
-    applications.map(() => ({ username: "", password: "" }))
-  );
-  const [showPasswords, setShowPasswords] = useState<boolean[]>(
-    applications.map(() => false)
-  );
+  const [action, setAction] = useState<"complete" | "forward" | "return">(request.canReturn ? "return" : "complete");
+  const [forwardToProperty, setForwardToProperty] = useState("");
+  const [forwardScope, setForwardScope] = useState<"whole" | "selected">("whole");
+  const [selectedApplications, setSelectedApplications] = useState<number[]>([]);
+  const [selectedOthers, setSelectedOthers] = useState<number[]>([]);
   const [remarks, setRemarks] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const handleCredChange = (index: number, field: "username" | "password", value: string) => {
-    const next = [...creds];
-    next[index] = { ...next[index], [field]: value };
-    setCreds(next);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const formatLocalDate = (val?: string) => {
+    if (!val) return "";
+    const d = new Date(val);
+    return isNaN(d.getTime())
+      ? val
+      : d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
   };
 
-  const togglePasswordVisibility = (index: number) => {
-    setShowPasswords(prev => prev.map((visible, i) => (i === index ? !visible : visible)));
-  };
+  const selectedAdmin = request.currentAdmin || null;
+  const activeForwarding = request.activeForwarding || null;
+  const isWaitingForReturn = Boolean(
+    request.waitingForReturn ||
+    (
+      activeForwarding &&
+      selectedAdmin &&
+      Number(activeForwarding.from_admin_id) === Number(selectedAdmin.id) &&
+      !request.canReturn
+    )
+  );
+  const selectedApplicationsCount = selectedApplications.length;
+  const selectedOthersCount = selectedOthers.length;
+  const currentAdminProperty = (request.currentAdmin?.property_employed || "").trim();
+  const latestForwarding = request.latestForwarding || null;
+  const isSamePropertyPeerForwarded = Boolean(
+    activeForwarding &&
+    selectedAdmin &&
+    Number(activeForwarding.from_admin_id) !== Number(selectedAdmin.id) &&
+    samePropertyLabel(currentAdminProperty, activeForwarding.from_admin_property || "")
+  );
+  const isReturnedPropertyPeer = Boolean(
+    request.isReturnedPropertyPeer ||
+    (
+      latestForwarding?.status === "returned" &&
+      selectedAdmin &&
+      samePropertyLabel(currentAdminProperty, latestForwarding.to_admin_property || request.returnTargetProperty || "")
+    )
+  );
+  const isOriginalAdminReturnTarget = Boolean(
+    latestForwarding?.status === "returned" &&
+    selectedAdmin &&
+    (
+      Number(request.returnTargetAdminId || 0) === Number(selectedAdmin.id) ||
+      Number(latestForwarding.from_admin_id || 0) === Number(selectedAdmin.id)
+    )
+  );
+  const isOriginalPropertyReturnPeer = Boolean(
+    latestForwarding?.status === "returned" &&
+    selectedAdmin &&
+    samePropertyLabel(currentAdminProperty, latestForwarding.from_admin_property || request.property_employed || "")
+  );
+  const showReturnDetailsBelow = isReturnedPropertyPeer || isOriginalAdminReturnTarget || isOriginalPropertyReturnPeer;
+  const isActionCenterLocked = isWaitingForReturn || isSamePropertyPeerForwarded || isReturnedPropertyPeer;
+  const actionCenterLabel = isReturnedPropertyPeer
+    ? "Returned"
+    : isSamePropertyPeerForwarded
+    ? "Forwarded"
+    : isWaitingForReturn
+      ? "Waiting for return"
+      : (action === "forward" ? "Forward" : action === "return" ? "Return" : "Complete");
 
-  const handleComplete = async () => {
+  const availableForwardProperties = Array.from(new Set((request.adminList || []).map((admin) => String(admin.property_employed || '').trim()).filter(Boolean))).filter((property) => {
+    if (!request.currentAdmin) return false;
+    const currentProperty = String(request.currentAdmin.property_employed || '').trim().toLowerCase();
+    return property.toLowerCase() !== currentProperty;
+  });
+
+  const validateSubmission = () => {
+    if (isSamePropertyPeerForwarded || isWaitingForReturn) {
+      toast.info("This request is waiting to be returned before it can be processed again.");
+      return false;
+    }
     if (!remarks.trim()) {
-      toast.error("Please enter remarks");
-      return;
+      toast.error("Please enter remarks.");
+      return false;
+    }
+    if (action === "forward" && !forwardToProperty) {
+      toast.error("Please choose the property to forward this request to.");
+      return false;
     }
 
+    return true;
+  };
+
+  const handleSubmit = async () => {
     setLoading(true);
     try {
-      await axios.post(
-        `/api/requests/mis/${token}/complete`,
-        {
-          misPersonnel: loggedInAdmin.id,
-          remarks,
-          credentials: applications.map((app, i) => ({
-            application: app.application,
-            username: creds[i].username,
-            password: creds[i].password,
-          })),
-        },
-        {
-          // Send Bearer token if available (email link flow),
-          // otherwise rely on the session cookie (repository flow).
-          headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
-          withCredentials: true,
-        }
+      await axios.post(`/api/requests/mis/${token}/complete`, {
+        remarks,
+        action,
+        forwardToProperty: action === "forward" ? forwardToProperty : null,
+        forwardScope,
+        selectedApplications: selectedApplications.map((id) => String(id)),
+        selectedOthers: selectedOthers.map((id) => String(id)),
+      }, { withCredentials: true });
+
+      toast.success(action === "forward" ? "Request forwarded successfully" : action === "return" ? "Request returned successfully" : "Request completed successfully");
+      onComplete(
+        action === "complete" ? "completed" : "approved",
+        selectedAdmin?.name || "",
+        remarks,
+        currentAdminProperty || request.property_employed || ""
       );
-
-      toast.success("Request successfully completed");
-      onComplete(remarks);
-      onClose();
     } catch (err: any) {
-      console.error("Failed to complete request", err);
-      const statusCode = err?.response?.status;
-      const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
-
-      if (statusCode === 409 || /already|completed/i.test(serverMessage || "")) {
-        toast.info(serverMessage || "Access has already been created for this request.");
-      } else {
-        toast.error(serverMessage || "Failed to complete request");
-      }
+      console.error("Failed to process request", err);
+      toast.error(err.response?.data?.error || "Failed to process request");
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="mis-overlay">
-      <div className="mis-modal">
-        <h3 className="me-modal-title">Account Creation</h3>
+  const handleRequestSubmit = () => {
+    if (!validateSubmission()) return;
+    setShowConfirm(true);
+  };
 
-        <div className="mis-modal-row">
-          <label className="me-label">MIS In-charge</label>
-          <input type="text" value={loggedInAdmin.name} readOnly />
+  const confirmSubmit = async () => {
+    setShowConfirm(false);
+    await handleSubmit();
+  };
+
+  const confirmationTitle = action === "forward"
+    ? "Confirm Forward Request"
+    : action === "return"
+      ? "Confirm Return Request"
+      : "Confirm Complete Request";
+  const confirmationText = action === "forward"
+    ? `You are about to forward this request to ${forwardToProperty}. ${forwardScope === "selected" ? `This includes ${selectedApplicationsCount} application(s) and ${selectedOthersCount} other item(s).` : "The whole request will be forwarded."}`
+    : action === "return"
+      ? `You are about to return this request to ${request.returnTargetProperty || activeForwarding?.to_admin_property || "the previous property"}.`
+      : "You are about to complete this request for the current property.";
+
+  return (
+    <>
+      <section className={`mis-review-card mis-action-panel ${isActionCenterLocked ? "is-disabled" : ""}`}>
+        <div className="mis-card-head">
+          <div>
+            <div className="mis-card-kicker">Action center</div>
+            <h3>Process Request</h3>
+          </div>
+          <span className={`mis-action-badge ${isWaitingForReturn ? "is-warning" : ""}`}>
+            {actionCenterLabel}
+          </span>
         </div>
 
-        {applications.map((app, i) => (
-          <div key={i}>
-            <p className="app-title">
-              {app.application.toUpperCase()}
-              {app.permission ? ` - ${app.permission}` : " - Property not set"}
+        {isReturnedPropertyPeer && request.latestForwarding && (
+          <div className="mis-action-alert">
+            <strong>Returned</strong>
+            <p>
+              This request was returned from {request.latestForwarding.to_admin_property || "the receiver property"} back to the original property.
+              You can still review the forwarded items here, but the process request section is disabled.
             </p>
-            <div className="mis-modal-row">
-              <label className="me-label">Username</label>
-              <input
-                placeholder="username"
-                maxLength={50}
-                value={creds[i].username}
-                onChange={e => handleCredChange(i, "username", e.target.value)}
-              />
+          </div>
+        )}
+
+        {!isReturnedPropertyPeer && isSamePropertyPeerForwarded && activeForwarding && (
+          <div className="mis-action-alert">
+            <strong>Already forwarded by your property</strong>
+            <p>
+              {activeForwarding.from_admin_name} already forwarded this request from your property to {activeForwarding.to_admin_property || "another property"}.
+              You can still review the request details here while waiting for it to return.
+            </p>
+          </div>
+        )}
+
+        {!isReturnedPropertyPeer && !isSamePropertyPeerForwarded && isWaitingForReturn && activeForwarding && (
+          <div className="mis-action-alert">
+            <strong>Waiting for return</strong>
+            <p>
+              This request is currently with {activeForwarding.to_admin_property || "the forwarded property"} and waiting to be returned before it can be processed again.
+            </p>
+          </div>
+        )}
+
+        {!isActionCenterLocked && (
+          <>
+            <div className="mis-action-summary-grid">
+              {request.currentAdmin && (
+                <div className="mis-summary-card">
+                  <span>Current Admin</span>
+                  <strong>{formatParty(request.currentAdmin.name, request.currentAdmin.property_employed)}</strong>
+                </div>
+              )}
             </div>
+
+            <fieldset className="mis-action-fieldset" disabled={isActionCenterLocked}>
+              <div className="mis-action-grid">
+          <div className="mis-modal-row">
+            <label className="me-label">Action</label>
+            <div className="mis-scope-toggle mis-scope-toggle--action" role="tablist" aria-label="Action">
+            {request.canComplete && (
+              <button type="button" className={`mis-scope-option ${action === "complete" ? "is-active" : ""}`} onClick={() => setAction("complete")}>
+                <strong>Complete</strong>
+                <span>Finish the request for this property</span>
+              </button>
+            )}
+            {request.canForward && (
+              <button type="button" className={`mis-scope-option ${action === "forward" ? "is-active" : ""}`} onClick={() => setAction("forward")}>
+                <strong>Forward</strong>
+                <span>Send the request to another property</span>
+              </button>
+            )}
+            {request.canReturn && (
+              <button type="button" className={`mis-scope-option ${action === "return" ? "is-active" : ""}`} onClick={() => setAction("return")}>
+                <strong>Return</strong>
+                <span>Send it back to the previous admin</span>
+              </button>
+            )}
+          </div>
+          </div>
+
+          {action === "forward" && (
             <div className="mis-modal-row">
-              <label className="me-label">Password</label>
-              <div className="mis-pw-wrap">
-                <input
-                  type={showPasswords[i] ? "text" : "password"}
-                  placeholder="password"
-                  maxLength={50}
-                  value={creds[i].password}
-                  onChange={e => handleCredChange(i, "password", e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="mis-pw-toggle"
-                  onClick={() => togglePasswordVisibility(i)}
-                >
-                  {showPasswords[i] ? "Hide" : "Show"}
+              <label className="me-label">Forward Scope</label>
+              <div className="mis-scope-toggle" role="tablist" aria-label="Forward scope">
+                <button type="button" className={`mis-scope-option ${forwardScope === "whole" ? "is-active" : ""}`} onClick={() => setForwardScope("whole")}>
+                  <strong>Whole request</strong>
+                  <span>Send every application and other item</span>
+                </button>
+                <button type="button" className={`mis-scope-option ${forwardScope === "selected" ? "is-active" : ""}`} onClick={() => setForwardScope("selected")}>
+                  <strong>Selected items</strong>
+                  <span>Forward only the checked records</span>
                 </button>
               </div>
+              <div className="mis-field-hint">
+                {forwardScope === "whole"
+                  ? "The next admin receives the entire request."
+                  : `You are forwarding ${selectedApplicationsCount} application(s) and ${selectedOthersCount} other item(s).`}
+              </div>
+            </div>
+          )}
+
+          {action === "forward" && forwardScope === "selected" && (
+            <div className="mis-selection-grid">
+              <div className="mis-selection-card">
+                <div className="mis-selection-head">
+                  <label className="me-label">Applications</label>
+                  <span>{selectedApplicationsCount}/{request.applications.length} selected</span>
+                </div>
+                <div className="mis-selection-list">
+                  {request.applications.map((app, index) => (
+                    <label key={`${app.id ?? app.application}-${index}`} className="mis-select-row">
+                      <input type="checkbox" checked={selectedApplications.includes(Number(app.id ?? index + 1))} onChange={(e) => {
+                        const appId = Number(app.id ?? index + 1);
+                        setSelectedApplications((prev) => e.target.checked ? [...prev, appId] : prev.filter((item) => item !== appId));
+                      }} />
+                      <span>{app.application}{app.permission ? ` - ${app.permission}` : ""}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {(request.others || []).length > 0 && (
+                <div className="mis-selection-card">
+                  <div className="mis-selection-head">
+                    <label className="me-label">Other Requests</label>
+                    <span>{selectedOthersCount}/{request.others?.length || 0} selected</span>
+                  </div>
+                  <div className="mis-selection-list">
+                    {(request.others || []).map((item, index) => (
+                      <label key={`${item.id ?? item.type}-${index}`} className="mis-select-row">
+                        <input type="checkbox" checked={selectedOthers.includes(Number(item.id ?? index + 1))} onChange={(e) => {
+                          const otherId = Number(item.id ?? index + 1);
+                          setSelectedOthers((prev) => e.target.checked ? [...prev, otherId] : prev.filter((itemIndex) => itemIndex !== otherId));
+                        }} />
+                        <span>{item.type}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {action === "forward" && (
+            <div className="mis-modal-row">
+              <label className="me-label">Forward To Property</label>
+              <select value={forwardToProperty} onChange={(e) => setForwardToProperty(e.target.value)}>
+                <option value="">Select property</option>
+                {availableForwardProperties.map((property) => (
+                  <option key={property} value={property}>{property}</option>
+                ))}
+              </select>
+              <div className="mis-field-hint">All admins under the selected property will receive and see this forwarded request.</div>
+            </div>
+          )}
+
+          {action === "return" && activeForwarding && (
+            <div className="mis-return-card">
+              <div className="mis-return-label">Returning to</div>
+              <div className="mis-return-name">
+                {request.returnTargetProperty
+                  ? `${request.returnTargetProperty}`
+                  : activeForwarding.to_admin_property
+                    ? `${activeForwarding.to_admin_property}`
+                    : "All admins"}
+              </div>
+            </div>
+          )}
+
+          <div className="mis-modal-row mis-remarks">
+            <label className="me-label">
+              {action === "forward" ? "Forwarding Message" : action === "return" ? "Return Message" : "Remarks"}
+            </label>
+            <textarea
+              placeholder={
+                action === "forward"
+                  ? "Add forwarding message"
+                  : action === "return"
+                    ? "Write the return message for the original admin"
+                    : "Add remarks"
+              }
+              value={remarks}
+              maxLength={250}
+              onChange={e => setRemarks(e.target.value)}
+            />
+          </div>
+          <div className="modal-action-button modal-action-button--inline">
+            <button className="mark-complete" onClick={handleRequestSubmit} disabled={loading || isWaitingForReturn}>
+              {loading ? "Processing..." : isActionCenterLocked ? "Waiting for Return" : action === "forward" ? "Forward Request" : action === "return" ? "Return Request" : "Complete Request"}
+            </button>
+          </div>
+              </div>
+            </fieldset>
+          </>
+        )}
+      </section>
+
+      {showConfirm && (
+        <div className="confirm-overlay">
+          <div className="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+            <h3 id="confirm-modal-title">{confirmationTitle}</h3>
+            <p>{confirmationText}</p>
+            <div className="confirm-actions">
+              <button className="confirm-yes" onClick={confirmSubmit} disabled={loading}>
+                {loading ? "Processing..." : "Yes, Continue"}
+              </button>
+              <button className="confirm-no" onClick={() => setShowConfirm(false)} disabled={loading}>
+                Cancel
+              </button>
             </div>
           </div>
-        ))}
-
-        <div className="mis-modal-row mis-remarks">
-          <label className="me-label">MIS In-charge Remarks</label>
-          <textarea
-            placeholder="Add remarks"
-            value={remarks}
-            maxLength={250}
-            onChange={e => setRemarks(e.target.value)}
-          />
         </div>
+      )}
 
-        <div className="modal-action-button">
-          <button className="mark-complete" onClick={handleComplete} disabled={loading}>
-            {loading ? "Processing..." : "Mark as Complete"}
-          </button>
-          <button className="complete-cancel" onClick={onClose} disabled={loading}>
-            Cancel
-          </button>
-        </div>
-      </div>
-    </div>
+      {showReturnDetailsBelow && latestForwarding?.status === "returned" && (
+        <section className="mis-review-card mis-return-card">
+          <div className="mis-card-head">
+            <div>
+              <div className="mis-card-kicker">Return details</div>
+              <h3>Returned Request Info</h3>
+            </div>
+          </div>
+          <div className="mis-return-meta">
+            <div>
+              <span>Returned By Admin</span>
+              <strong>{latestForwarding.returned_by_admin_name || "Unknown admin"}</strong>
+            </div>
+            <div>
+              <span>Returned By Property</span>
+              <strong>{latestForwarding.returned_by_property || latestForwarding.to_admin_property || "Unknown property"}</strong>
+            </div>
+            <div>
+              <span>Returned At</span>
+              <strong>{formatLocalDate(latestForwarding.returned_at)}</strong>
+            </div>
+          </div>
+          <div className="mis-forwarding-message-card mis-return-message-card">
+            <div className="mis-forwarding-label">Return Message</div>
+            <p>{latestForwarding.return_message || "No return message provided."}</p>
+          </div>
+        </section>
+      )}
+    </>
   );
 }

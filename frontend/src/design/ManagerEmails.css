@@ -355,6 +355,22 @@
 }
 .me-confirm-cancel:hover { background: #e0e0da; }
 
+.me-inline-delete {
+  background: rgba(192,57,43,0.08);
+  border: 1px solid rgba(192,57,43,0.25);
+  color: #a93226;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.me-inline-delete:hover {
+  background: rgba(192,57,43,0.14);
+}
+
 /* ── Footer ── */
 .me-footer {
   text-align: center;

@@ -25,12 +25,18 @@ interface OtherRequest {
   remarks: string;
 }
 
+interface DropdownPropertyOption {
+  value: string;
+  is_default?: boolean;
+}
+
 
 
 interface AssociateForm {
   associateName: string;
   requesterEmail: string;
   department: string;
+  propertyEmployed: string;
   position: string;
   dateHired: string;
 }
@@ -67,16 +73,17 @@ export default function Form() {
   const [applications, setApplications] = useState<Application[]>([{ ...EMPTY_APPLICATION }]);
   const [others, setOthers] = useState<OtherRequest[]>([{ ...EMPTY_OTHER }]);
   const [, setLoading] = useState(false);
-  const [trackerLink, setTrackerLink] = useState('');
   const [submittedRequestId, setSubmittedRequestId] = useState('');
   const [departments, setDepartments] = useState<string[]>(FALLBACK_DEPARTMENTS);
   const [applicationsList, setApplicationsList] = useState<string[]>(FALLBACK_APPLICATIONS);
   const [properties, setProperties] = useState<string[]>(FALLBACK_PROPERTIES);
   const [otherTypes, setOtherTypes] = useState<string[]>(FALLBACK_OTHER_TYPES);
+  const [defaultProperty, setDefaultProperty] = useState('');
   const [form, setForm] = useState<AssociateForm>({
     associateName: '',
     requesterEmail: '',
     department: '',
+    propertyEmployed: '',
     position: '',
     dateHired: '',
   });
@@ -99,9 +106,14 @@ export default function Form() {
         const nextApplications = Array.isArray(res.data?.application)
           ? res.data.application.map((item: { value: string }) => item.value)
           : [];
-        const nextProperties = Array.isArray(res.data?.property)
-          ? res.data.property.map((item: { value: string }) => item.value)
+        const propertyOptions: DropdownPropertyOption[] = Array.isArray(res.data?.property)
+          ? res.data.property.map((item: DropdownPropertyOption) => ({
+              value: item.value,
+              is_default: Boolean(item.is_default),
+            }))
           : [];
+        const nextProperties = propertyOptions.map((item) => item.value);
+        const nextDefaultProperty = propertyOptions.find((item) => item.is_default)?.value ?? nextProperties[0] ?? '';
         const nextOtherTypes = Array.isArray(res.data?.other)
           ? res.data.other.map((item: { value: string }) => item.value)
           : [];
@@ -110,9 +122,19 @@ export default function Form() {
         if (nextApplications.length) setApplicationsList(nextApplications);
         if (nextProperties.length) setProperties(nextProperties);
         if (nextOtherTypes.length) setOtherTypes(nextOtherTypes);
+        setDefaultProperty(nextDefaultProperty);
+        setForm(prev => ({
+          ...prev,
+          propertyEmployed: prev.propertyEmployed || nextDefaultProperty,
+        }));
       })
       .catch(() => {
         toast.warning('Using default form dropdown values');
+        setDefaultProperty(FALLBACK_PROPERTIES[0] ?? '');
+        setForm(prev => ({
+          ...prev,
+          propertyEmployed: prev.propertyEmployed || FALLBACK_PROPERTIES[0] || '',
+        }));
       });
   }, []);
 
@@ -168,6 +190,10 @@ export default function Form() {
       toast.warning("Please select a department");
       return false;
     }
+    if (!form.propertyEmployed) {
+      toast.warning("Please select the property employed");
+      return false;
+    }
     if (!form.position.trim()) {
       toast.warning("Position is required");
       return false;
@@ -218,7 +244,6 @@ export default function Form() {
 
     try {
       const res = await axios.post(`/api/submitRequests`, data, { withCredentials: true });
-      setTrackerLink(res.data?.statusTrackerLink || '');
       setSubmittedRequestId(res.data?.requestID || '');
       toast.success('Request submitted successfully!');
       resetForm();
@@ -233,7 +258,7 @@ export default function Form() {
   };
 
   const resetForm = () => {
-    setForm({ associateName: '', requesterEmail: '', department: '', position: '', dateHired: '' });
+    setForm({ associateName: '', requesterEmail: '', department: '', propertyEmployed: defaultProperty, position: '', dateHired: '' });
     setSelectedManager(null);
     setApplications([{ ...EMPTY_APPLICATION }]);
     setOthers([{ ...EMPTY_OTHER }]);
@@ -292,7 +317,7 @@ export default function Form() {
 
                 <div className='form-email'>
                 <label>Email <span style={{ color: '#666' }}><i>(optional)</i></span></label>
-                <p>Input email to receive live status updates)</p>
+                <p>Input email to receive live status updates</p>
                 </div>
                 <input
                   type="email"
@@ -310,6 +335,15 @@ export default function Form() {
                 >
                   <option value="">Select Department</option>
                   {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+
+                <label>Property Employed <span style={{ color: 'red' }}>*</span></label>
+                <select
+                  value={form.propertyEmployed}
+                  onChange={(e) => updateForm('propertyEmployed', e.target.value)}
+                >
+                  <option value="">Select Property</option>
+                  {properties.map(p => <option key={p} value={p}>{p}</option>)}
                 </select>
 
                 <label>Position <span style={{ color: 'red' }}>*</span></label>
@@ -481,18 +515,7 @@ export default function Form() {
               Your request has been saved with reference <strong>{submittedRequestId}</strong>.
               If you entered an email address, a confirmation message was attempted there.
             </p>
-            
-            <p>
-              You can use the tracker below to check whether your request is pending, approved,
-              declined, or completed.
-            </p>
             <div className='form-confirm-actions' style={{ gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button
-                onClick={() => trackerLink && window.open(trackerLink, '_blank', 'noopener,noreferrer')}
-                disabled={!trackerLink}
-              >
-                Open Status Tracker
-              </button>
               <button className="cancel-btn" onClick={() => setShowSuccess(false)}>Close</button>
             </div>
           </div>

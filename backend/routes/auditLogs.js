@@ -66,6 +66,8 @@ router.get('/', async (req, res) => {
   try {
     const {
       adminId,
+      adminName,
+      search,
       entityType,
       action,
       limit = '100',
@@ -78,6 +80,8 @@ router.get('/', async (req, res) => {
       limit: Math.min(parseInt(limit, 10) || 100, 500), // Cap at 500
       offset: parseInt(offset, 10) || 0,
       ...(adminId && { adminId: parseInt(adminId, 10) }),
+      ...(adminName && { adminName }),
+      ...(search && { search }),
       ...(entityType && { entityType }),
       ...(action && { action }),
       ...(startDate && { startDate }),
@@ -111,6 +115,8 @@ router.get('/report/export', async (req, res) => {
   try {
     const {
       adminId,
+      adminName,
+      search,
       entityType,
       action,
       startDate,
@@ -125,6 +131,8 @@ router.get('/report/export', async (req, res) => {
 
     const filters = {
       ...(adminId && { adminId: parseInt(adminId, 10) }),
+      ...(adminName && { adminName }),
+      ...(search && { search }),
       ...(entityType && { entityType }),
       ...(action && { action }),
       ...(startDate && { startDate }),

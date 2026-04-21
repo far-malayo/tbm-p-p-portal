@@ -19,14 +19,16 @@ The Audit Logs page is accessible from the admin sidebar menu:
 - Subtitle: "Track all system actions and changes"
 
 ### Filter Section
-The filter panel allows you to narrow down audit logs by:
+The filter panel now behaves like the Repository page and allows you to:
 
-- **Action**: Choose from CREATE, UPDATE, DELETE, LOGIN, LOGOUT, APPROVE, DECLINE, or All
-- **Entity Type**: Filter by type - admin, request, manager_email, application_request, or All
-- **Admin ID**: Enter a specific admin ID to see only their actions
+- **Search**: Search by action, entity, admin name, IP address, details, or JSON payload content
+- **Action**: Select one or more actions from CREATE, UPDATE, DELETE, LOGIN, LOGOUT, APPROVE, DECLINE, COMPLETE, FORWARD, RETURN, VIEW, PRINT, EMAIL_SENT, EMAIL_OPENED, EMAIL_FAILED, EMAIL_SKIPPED, REPORT_GENERATED
+- **Entity Type**: Select one or more entity types such as admin, request, manager_email, repository_report, or audit_logs
+- **Admin Name**: Select one or more admins, or choose `System` for entries without an admin user
 - **Start Date**: Set a start date/time to filter from
 - **End Date**: Set an end date/time to filter until
-- **Reset Filters**: Button to clear all filters and start fresh
+- **Reset Filters**: Clear all filters and start fresh
+- **Active Chips**: Click a chip to remove just that filter value
 
 ### Results Information
 Shows the number of results: "Showing X of Y results (Page Z)"
@@ -89,7 +91,7 @@ The table shows 50 results per page by default.
 3. View all admin account changes
 
 ### Example 2: Track Specific Admin's Activity
-1. Set **Admin ID** to the admin's ID (e.g., "1")
+1. Set **Admin Name** to the admin's name
 2. Leave other filters empty
 3. See all actions performed by that admin
 
