@@ -133,6 +133,19 @@
   flex: 1;
 }
 
+.de-default-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(184, 150, 62, 0.14);
+  color: #8d6f22;
+  font-size: 0.68rem;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
 .de-dropdown-layer {
   position: fixed;
   inset: 0;
@@ -260,6 +273,23 @@
   font-size: 0.67rem;
   letter-spacing: 2px;
   text-transform: uppercase;
+}
+
+.de-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 16px;
+  color: #4a4a4a;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.de-checkbox-row input {
+  width: 16px;
+  height: 16px;
+  accent-color: #b8963e;
 }
 
 .de-input {

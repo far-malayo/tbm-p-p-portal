@@ -8,8 +8,6 @@ import AdminCreation from './pages/AdminAccounts';
 import ManagerEmails from './pages/ManagerEmails';
 import DropdownEdit from './pages/DropdownEdit';
 import ManualAdminInput from './pages/ManualAdminInput';
-import RequestTracker from './pages/RequestTracker';
-import RequestDetails from './pages/RequestDetails';
 import AuditLogs from './pages/AuditLogs';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -23,8 +21,6 @@ export default function App() {
           <Route path="/"                    element={<Form />} />
           <Route path="/misadmin"           element={<Login />} />
           <Route path="/form"                element={<Form />} />
-          <Route path="/request-status/:token" element={<RequestTracker />} />
-          <Route path="/request-details/:token" element={<RequestDetails />} />
           <Route path="/managerReview/:token" element={<ManagerReview />} />
           <Route path="/mis/:token"          element={<MISReview />} />
 

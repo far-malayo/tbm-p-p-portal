@@ -8,6 +8,7 @@ import emailvector from '../assets/email.svg';
 import lockvector from '../assets/lock.svg';
 import editvector from '../assets/edit.svg';
 import filevector from '../assets/file.svg';
+import auditvector from '../assets/audit.svg';
 import { logout } from '../api/auth';
 import ThemeToggle from './ThemeToggle';
 
@@ -50,7 +51,7 @@ const NAV_ITEMS = [
   {
     label: 'Audit Logs',
     title: 'System Audit Logs',
-    icon: <span style={{ fontSize: '14px' }}>📋</span>,
+    icon: <img src={auditvector} alt="Audit Logs" />,
     key: 'audit-logs',
     path: '/audit-logs'
   },

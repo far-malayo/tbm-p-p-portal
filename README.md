@@ -59,5 +59,5 @@ docker-compose up --build
 - The initial super admin account is seeded from `backend/db/init/002_seed.sql`.
 - Backend environment variables are loaded from `backend/.env`.
 - Set `FRONTEND_URL` in `backend/.env` to the browser origin of the frontend so CORS and email links stay aligned.
-- Set `PUBLIC_COMPLETED_DETAILS_RETENTION_DAYS` in `backend/.env` to control how long completed public details links stay valid (default: `7` days).
+- Set `AUTO_ARCHIVE_MONTHS` in `backend/.env` to control automatic request archiving (default is `3`).
 - If `backend/.env` is missing in your copy, create it before starting containers.

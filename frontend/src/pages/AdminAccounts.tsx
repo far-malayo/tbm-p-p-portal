@@ -15,6 +15,7 @@ interface AdminRecord {
   email: string;
   username: string;
   role: string;
+  property_employed?: string;
   created_at: string;
 }
 
@@ -22,6 +23,7 @@ interface AdminForm {
   name: string;
   email: string;
   username: string;
+  property_employed: string;
   password: string;
   confirmPassword: string;
   role: string;
@@ -31,6 +33,7 @@ const EMPTY_FORM: AdminForm = {
   name: "",
   email: "",
   username: "",
+  property_employed: "Bellevue Manila",
   password: "",
   confirmPassword: "",
   role: "admin",
@@ -96,6 +99,10 @@ export default function AdminAccounts() {
   const [rowDraft, setRowDraft] = useState<Partial<AdminRecord & { password: string }>>({});
   const [deleteTarget, setDeleteTarget] = useState<AdminRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [properties, setProperties] = useState<string[]>([
+    "Bellevue Manila", "Bellevue Bohol", "B Hotel Alabang", "B Hotel QC"
+  ]);
+  const [defaultProperty, setDefaultProperty] = useState("Bellevue Manila");
 
   /* ── Fetch current user ── */
   useEffect(() => {
@@ -107,6 +114,7 @@ export default function AdminAccounts() {
           name: r.data.name,
           email: r.data.email,
           username: r.data.username,
+          property_employed: r.data.property_employed || defaultProperty,
           role: r.data.role,
           password: "",
           confirmPassword: "",
@@ -126,6 +134,38 @@ export default function AdminAccounts() {
       .finally(() => setListLoading(false));
   }, [me]);
 
+  useEffect(() => {
+    axios
+      .get(`/api/dropdowns`)
+      .then((res) => {
+        const propertyOptions = Array.isArray(res.data?.property)
+          ? res.data.property.map((item: { value: string; is_default?: boolean }) => ({
+              value: item.value,
+              is_default: Boolean(item.is_default),
+            }))
+          : [];
+        const nextProperties = propertyOptions.map((item: { value: string; is_default?: boolean }) => item.value);
+        const nextDefaultProperty = propertyOptions.find((item: { value: string; is_default?: boolean }) => item.is_default)?.value ?? nextProperties[0] ?? "Bellevue Manila";
+
+        if (nextProperties.length) {
+          setProperties(nextProperties);
+        }
+        setDefaultProperty(nextDefaultProperty);
+        setEditForm((prev) => ({
+          ...prev,
+          property_employed: prev.property_employed || nextDefaultProperty,
+        }));
+        setCreateForm((prev) => ({
+          ...prev,
+          property_employed: prev.property_employed || nextDefaultProperty,
+        }));
+      })
+      .catch(() => {
+        // Keep fallback properties if dropdown API fails.
+        setDefaultProperty("Bellevue Manila");
+      });
+  }, []);
+
   /* ── Helpers ── */
   const updateEdit = (k: keyof typeof editForm, v: string) =>
     setEditForm(p => ({ ...p, [k]: v }));
@@ -144,6 +184,9 @@ export default function AdminAccounts() {
     }
     if (!editForm.username.trim() || editForm.username.trim().length < 3) {
       toast.warning("Username must be at least 3 characters"); return false;
+    }
+    if (!editForm.property_employed.trim()) {
+      toast.warning("Property employed is required"); return false;
     }
     if (editForm.password) {
       if (editForm.password.length < 8) {
@@ -167,6 +210,9 @@ export default function AdminAccounts() {
     if (!createForm.username.trim() || createForm.username.trim().length < 3) {
       toast.warning("Username must be at least 3 characters"); return false;
     }
+    if (!createForm.property_employed.trim()) {
+      toast.warning("Property employed is required"); return false;
+    }
     if (!createForm.password || createForm.password.length < 8) {
       toast.warning("Password must be at least 8 characters"); return false;
     }
@@ -185,6 +231,7 @@ export default function AdminAccounts() {
         name: editForm.name.trim(),
         email: editForm.email.trim(),
         username: editForm.username.trim(),
+        property_employed: editForm.property_employed.trim(),
         role: editForm.role,
       };
       if (editForm.password) payload.password = editForm.password;
@@ -217,13 +264,14 @@ export default function AdminAccounts() {
           name: createForm.name.trim(),
           email: createForm.email.trim(),
           username: createForm.username.trim(),
+          property_employed: createForm.property_employed.trim(),
           password: createForm.password,
           role: createForm.role,
         },
         { withCredentials: true }
       );
       toast.success(`Admin "${createForm.name}" created`);
-      setCreateForm({ ...EMPTY_FORM });
+      setCreateForm({ ...EMPTY_FORM, property_employed: defaultProperty });
       // Refresh list
       const { data } = await axios.get<AdminRecord[]>(
         `/api/admins`,
@@ -240,7 +288,7 @@ export default function AdminAccounts() {
   /* ── Inline row edit (superadmin editing other admins) ── */
   const startRowEdit = (a: AdminRecord) => {
     setEditingRow(a.id);
-    setRowDraft({ name: a.name, email: a.email, username: a.username, role: a.role, password: "" });
+    setRowDraft({ name: a.name, email: a.email, username: a.username, property_employed: a.property_employed || defaultProperty, role: a.role, password: "" });
   };
   const cancelRowEdit = () => { setEditingRow(null); setRowDraft({}); };
 
@@ -251,6 +299,7 @@ export default function AdminAccounts() {
         name: rowDraft.name || "",
         email: rowDraft.email || "",
         username: rowDraft.username || "",
+        property_employed: rowDraft.property_employed || defaultProperty,
         role: rowDraft.role || "admin",
       };
       if (rowDraft.password) payload.password = rowDraft.password;
@@ -322,6 +371,10 @@ export default function AdminAccounts() {
                 <div className="aa-profile-field">
                   <label>Role</label>
                   <p><RoleBadge role={me.role} /></p>
+                </div>
+                <div className="aa-profile-field">
+                  <label>Property Employed</label>
+                  <p>{me.property_employed || "-"}</p>
                 </div>
                 <div className="aa-profile-field">
                   <label>Member Since</label>
@@ -465,6 +518,15 @@ export default function AdminAccounts() {
                     />
                   </div>
                   <div className="aa-field">
+                    <label>Property Employed <span style={{ color: "red" }}>*</span></label>
+                    <select value={createForm.property_employed} onChange={e => updateCreate("property_employed", e.target.value)}>
+                      <option value="">Select Property</option>
+                      {properties.map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="aa-row">
+                  <div className="aa-field">
                     <label>Role <span style={{ color: "red" }}>*</span></label>
                     <select value={createForm.role} onChange={e => updateCreate("role", e.target.value)}>
                       <option value="admin">Admin</option>
@@ -533,6 +595,7 @@ export default function AdminAccounts() {
                       <th>Name</th>
                       <th>Username</th>
                       <th>Email</th>
+                      <th>Property Employed</th>
                       <th>Role</th>
                       <th>Created</th>
                       <th>Actions</th>
@@ -557,6 +620,14 @@ export default function AdminAccounts() {
                             {isEditing ? (
                               <input className="aa-row-input" type="email" value={rowDraft.email ?? ""} onChange={e => setRowDraft(p => ({ ...p, email: e.target.value }))} />
                             ) : a.email}
+                          </td>
+                          <td>
+                            {isEditing ? (
+                              <select className="aa-row-input" value={rowDraft.property_employed ?? ""} onChange={e => setRowDraft(p => ({ ...p, property_employed: e.target.value }))}>
+                                <option value="">Select Property</option>
+                                {properties.map(p => <option key={p} value={p}>{p}</option>)}
+                              </select>
+                            ) : (a.property_employed || "-")}
                           </td>
                           <td>
                             {isEditing ? (
