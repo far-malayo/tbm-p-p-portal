@@ -30,8 +30,6 @@ const PUBLIC_COMPLETED_DETAILS_RETENTION_DAYS = (() => {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 7;
 })();
 
-let credentialEncryptionColumnEnsured = false;
-
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -131,31 +129,6 @@ async function sendEmailWithAudit({
 
     return { status: 'failed', recipient, details, error: error.message };
   }
-}
-
-function isBcryptHash(value) {
-  return typeof value === 'string' && /^\$2[aby]\$\d{2}\$/.test(value);
-}
-
-function sanitizeCredentialRow(row) {
-  return {
-    id: row.id,
-    application: row.application,
-    username: row.username,
-    password: row.password || null,
-    has_password: row.has_password !== undefined ? Boolean(row.has_password) : Boolean(row.password),
-  };
-}
-
-async function ensureCredentialEncryptionColumn() {
-  if (credentialEncryptionColumnEnsured) return;
-
-  await pool.query(
-    `ALTER TABLE application_credentials
-     ADD COLUMN IF NOT EXISTS password_encrypted TEXT`
-  );
-
-  credentialEncryptionColumnEnsured = true;
 }
 
 async function loadPublicRequestById(id) {
@@ -2260,7 +2233,6 @@ router.delete("/requests/:id", auth, async (req, res) => {
     const before = beforeResult.rows[0];
 
     await client.query('BEGIN');
-    await client.query(`DELETE FROM application_credentials WHERE request_id = $1`, [id]);
     await client.query(`DELETE FROM application_requests WHERE request_id = $1`, [id]);
     await client.query(`DELETE FROM other_requests WHERE request_id = $1`, [id]);
     const result = await client.query(`DELETE FROM requests WHERE id = $1 RETURNING id`, [id]);

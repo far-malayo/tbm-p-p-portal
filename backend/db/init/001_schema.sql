@@ -62,16 +62,6 @@ CREATE TABLE IF NOT EXISTS other_requests (
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS application_credentials (
-	id BIGSERIAL PRIMARY KEY,
-	request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
-	application TEXT NOT NULL,
-	username TEXT,
-	password TEXT,
-	password_encrypted TEXT,
-	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
 CREATE TABLE IF NOT EXISTS request_forwardings (
 	id BIGSERIAL PRIMARY KEY,
 	request_id BIGINT NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
@@ -126,7 +116,6 @@ CREATE INDEX IF NOT EXISTS idx_application_requests_application ON application_r
 CREATE INDEX IF NOT EXISTS idx_other_requests_request_id ON other_requests(request_id);
 CREATE INDEX IF NOT EXISTS idx_other_requests_type ON other_requests(type);
 
-CREATE INDEX IF NOT EXISTS idx_application_credentials_request_id ON application_credentials(request_id);
 CREATE INDEX IF NOT EXISTS idx_request_forwardings_request_id ON request_forwardings(request_id);
 CREATE INDEX IF NOT EXISTS idx_request_forwardings_to_admin_id ON request_forwardings(to_admin_id);
 CREATE INDEX IF NOT EXISTS idx_request_forwardings_to_property_employed ON request_forwardings(to_property_employed);
@@ -161,9 +150,6 @@ ALTER TABLE requests
 
 ALTER TABLE requests
 	ALTER COLUMN request_public_token SET NOT NULL;
-
-ALTER TABLE application_credentials
-	ADD COLUMN IF NOT EXISTS password_encrypted TEXT;
 
 ALTER TABLE requests
 	ADD COLUMN IF NOT EXISTS input_source TEXT NOT NULL DEFAULT 'form'

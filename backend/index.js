@@ -14,7 +14,6 @@ const authMiddleware = require('./middleware/auth');
 const requestMetadata = require('./middleware/requestMetadata');
 const sanitizeServerErrors = require('./middleware/sanitizeServerErrors');
 const errorHandler = require('./middleware/errorHandler');
-const { verifyCsrfToken } = require('./middleware/csrf');
 const auditLogsRoutes = require('./routes/auditLogs');
 const pool = require('./db');
 
@@ -31,7 +30,6 @@ const allowedOrigins = [
 
 app.use(express.json());
 app.use(cookieParser());
-app.use(verifyCsrfToken);
 app.use(requestMetadata);
 app.use(sanitizeServerErrors);
 

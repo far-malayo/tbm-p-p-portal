@@ -5,15 +5,10 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const auth = require('../middleware/auth');
 const AuditLogService = require('../services/auditLog');
-const { issueCsrfToken, clearCsrfToken } = require('../middleware/csrf');
 
 // GET CURRENT USER
 router.get('/me', auth, async (req, res) => {
   try {
-    if (!req.cookies?.csrfToken) {
-      issueCsrfToken(res);
-    }
-
     const result = await pool.query(
       `SELECT id, name, email, username, role, property_employed, created_at
        FROM admins WHERE id = $1`,
@@ -66,7 +61,6 @@ router.post('/login', async (req, res) => {
       secure: false,
       sameSite: 'lax'
     });
-    issueCsrfToken(res);
 
     // Log the login action
     await AuditLogService.logAction({
@@ -124,13 +118,7 @@ router.post('/logout', auth, async (req, res) => {
   }
 
   res.clearCookie('token');
-  clearCsrfToken(res);
   res.json({ message: 'Logged out' });
-});
-
-router.get('/csrf-token', auth, (req, res) => {
-  const csrfToken = issueCsrfToken(res);
-  res.json({ csrfToken });
 });
 
 module.exports = router;
