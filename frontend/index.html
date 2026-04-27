@@ -5,7 +5,36 @@
     <link rel="icon" type="image/svg+xml" href="./src/assets/logo-title.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Access Authorization</title>
+
+    <!-- Preload local fonts (update filenames if yours differ) -->
+    <link rel="preload" href="/fonts/JosefinSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/JosefinSans-Bold.woff2" as="font" type="font/woff2" crossorigin />
+
     <style>
+      /* Local font faces */
+      @font-face {
+        font-family: "Josefin Sans";
+        src: url("/fonts/JosefinSans-Regular.woff2") format("woff2");
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: "Josefin Sans";
+        src: url("/fonts/JosefinSans-Bold.woff2") format("woff2");
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      /* Apply font globally */
+      html,
+      body,
+      #root {
+        font-family: "Josefin Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+
       html,
       body {
         margin: 0;
@@ -85,7 +114,10 @@
   <body>
     <div id="boot-loader" class="boot-loader" role="status" aria-live="polite" aria-busy="true">
       <div class="boot-loader-animation" aria-hidden="true">
-        <div></div><div></div><div></div><div></div>
+        <div></div>
+        <div></div>
+        <div></div>
+        <div></div>
       </div>
       <p>Loading, please wait...</p>
     </div>
