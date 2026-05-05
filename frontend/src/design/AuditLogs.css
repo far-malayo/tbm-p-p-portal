@@ -757,3 +757,57 @@
   border-color: rgba(207, 101, 101, 0.45);
   color: #ffc9c9;
 }
+
+:root[data-theme='dark'] .al-search-wrapper {
+  background: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+}
+
+:root[data-theme='dark'] .al-search-wrapper svg {
+  color: var(--text-main) !important;
+  opacity: 0.85;
+}
+
+:root[data-theme='dark'] .al-search-input {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .al-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.6) !important;
+}
+
+:root[data-theme='dark'] .al-search-wrapper:focus-within {
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .al-multi-dropdown-summary {
+  background: var(--input-bg) !important;
+  color: var(--text-main) !important;
+  border-color: var(--input-border) !important;
+}
+
+:root[data-theme='dark'] .al-multi-dropdown-summary::after {
+  color: var(--text-main) !important;
+  opacity: 0.8;
+}
+
+:root[data-theme='dark'] .al-multi-dropdown[open] .al-multi-check-list {
+  background: var(--surface-bg) !important;
+  border-color: var(--line-color) !important;
+}
+
+:root[data-theme='dark'] .al-multi-check-item {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='dark'] .al-multi-check-item:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+:root[data-theme='dark'] .al-multi-check-item input {
+  accent-color: #b8963e;
+}
+
+:root[data-theme='dark'] .al-multi-check-list {
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+}

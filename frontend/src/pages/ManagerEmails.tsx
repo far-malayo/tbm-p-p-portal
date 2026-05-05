@@ -12,7 +12,6 @@ import axios from 'axios';
 
 interface ManagerEmail {
   id?: number;
-  position: string;
   department: string;
   managername: string;
   email: string;
@@ -39,10 +38,10 @@ const FALLBACK_PROPERTIES = [
   'Bellevue Manila', 'Bellevue Bohol', 'B Hotel Alabang', 'B Hotel QC'
 ];
 
-const EMPTY_MANAGER: ManagerEmail = { position: '', department: '', managername: '', email: '', property_employed: '' };
+const EMPTY_MANAGER: ManagerEmail = { department: '', managername: '', email: '', property_employed: '' };
 const EMPTY_AUTHORIZED: AuthorizedAccessEmail = { name: '', department: '', position: '', email: '', property_employed: '' };
 
-type SortField = 'position' | 'managername' | 'email';
+type SortField = 'department' | 'managername' | 'email';
 type SortOrder = 'asc' | 'desc';
 
 export default function ManagerEmails() {
@@ -53,7 +52,7 @@ export default function ManagerEmails() {
   const [search, setSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
-  const [sortField, setSortField] = useState<SortField>('position');
+  const [sortField, setSortField] = useState<SortField>('department');
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
@@ -117,7 +116,7 @@ export default function ManagerEmails() {
   useEffect(() => {
     axios
       .get(`/api/dropdowns`)
-      .then((res) => {
+      .then((res: any) => {
         const departmentValues = Array.isArray(res.data?.department)
           ? res.data.department.map((item: { value: string }) => item.value)
           : [];
@@ -137,8 +136,8 @@ export default function ManagerEmails() {
           setProperties(propertyValues);
         }
         setDefaultProperty(defaultPropertyValue);
-        setNewManager((prev) => ({ ...prev, property_employed: prev.property_employed || defaultPropertyValue }));
-        setNewAuthorized((prev) => ({ ...prev, property_employed: prev.property_employed || defaultPropertyValue }));
+        setNewManager((prev: ManagerEmail) => ({ ...prev, property_employed: prev.property_employed || defaultPropertyValue }));
+        setNewAuthorized((prev: AuthorizedAccessEmail) => ({ ...prev, property_employed: prev.property_employed || defaultPropertyValue }));
       })
       .catch(() => {
         // Keep fallback dropdown values if dropdown API fails.
@@ -252,7 +251,7 @@ export default function ManagerEmails() {
   };
 
   const handleAdd = async () => {
-    if (!newManager.position || !newManager.managername || !newManager.email || !newManager.property_employed) {
+    if (!newManager.department || !newManager.managername || !newManager.email || !newManager.property_employed) {
       toast.warning('Please fill in all fields.');
       return;
     }
@@ -261,7 +260,6 @@ export default function ManagerEmails() {
       await axios.post(
         `/api/managers/manager-emails`,
         {
-          position: newManager.position,
           department: newManager.department,
           managername: newManager.managername,
           email: newManager.email,
@@ -281,7 +279,7 @@ export default function ManagerEmails() {
 
   const handleEdit = async () => {
     if (!selectedManager) return;
-    if (!selectedManager.position || !selectedManager.managername || !selectedManager.email || !selectedManager.property_employed) {
+    if (!selectedManager.department || !selectedManager.managername || !selectedManager.email || !selectedManager.property_employed) {
       toast.warning('Please fill in all fields.');
       return;
     }
@@ -290,7 +288,6 @@ export default function ManagerEmails() {
       await axios.put(
         `/api/managers/manager-emails/${selectedManager.id}`,
         {
-          position: selectedManager.position,
           department: selectedManager.department,
           managername: selectedManager.managername,
           email: selectedManager.email,
@@ -318,7 +315,7 @@ export default function ManagerEmails() {
       toast.success('Manager email deleted');
       setShowDeleteModal(false);
       setManagerToDelete(null);
-      if (managers.length === 1 && currentPage > 1) setCurrentPage((p) => p - 1);
+      if (managers.length === 1 && currentPage > 1) setCurrentPage((p: number) => p - 1);
       else fetchManagers();
     } catch (err: any) {
       toast.error(err.response?.data?.error || 'Failed to delete manager email');
@@ -429,7 +426,7 @@ export default function ManagerEmails() {
             </svg>
             <input
               className="me-search-input"
-              placeholder="Search by position, department, property, name, or email"
+              placeholder="Search by department, property, name, or email"
               value={search}
               onChange={handleSearch}
               maxLength={50}
@@ -452,7 +449,7 @@ export default function ManagerEmails() {
               <thead>
                 <tr>
                   <th className="me-actions-cell"></th>
-                  <th onClick={() => handleSort('position')}>Position <SortIcon field="position" /></th>
+                  <th onClick={() => handleSort('department')}>Department <SortIcon field="department" /></th>
                   <th>Property Employed</th>
                   <th onClick={() => handleSort('managername')}>Manager Name <SortIcon field="managername" /></th>
                   <th onClick={() => handleSort('email')}>Email Address <SortIcon field="email" /></th>
@@ -470,7 +467,7 @@ export default function ManagerEmails() {
                           onClick={(e) => handleDropdownToggle(e, mgr)}
                         >•••</span>
                       </td>
-                      <td>{mgr.position}</td>
+                      <td>{mgr.department || '-'}</td>
                       <td>{mgr.property_employed || '-'}</td>
                       <td>{mgr.managername}</td>
                       <td>{mgr.email}</td>
@@ -622,12 +619,7 @@ export default function ManagerEmails() {
           <div className="me-modal" onClick={(e) => e.stopPropagation()}>
             <p className="me-modal-title">Add Manager Email</p>
 
-            <label className="me-label">Position</label>
-            <input className="me-input" placeholder="e.g. Front Office Manager"
-              value={newManager.position} maxLength={80}
-              onChange={(e) => setNewManager({ ...newManager, position: e.target.value })} />
-
-            <label className="me-label">Department (optional)</label>
+            <label className="me-label">Department</label>
             <select className="me-input" value={newManager.department}
               onChange={(e) => setNewManager({ ...newManager, department: e.target.value })}>
               <option value="">Select Department</option>
@@ -664,11 +656,7 @@ export default function ManagerEmails() {
           <div className="me-modal" onClick={(e) => e.stopPropagation()}>
             <p className="me-modal-title">Edit Manager Email</p>
 
-            <label className="me-label">Position</label>
-            <input className="me-input" value={selectedManager.position} maxLength={80}
-              onChange={(e) => setSelectedManager({ ...selectedManager, position: e.target.value })} />
-
-            <label className="me-label">Department (optional)</label>
+            <label className="me-label">Department</label>
             <select className="me-input" value={selectedManager.department}
               onChange={(e) => setSelectedManager({ ...selectedManager, department: e.target.value })}>
               <option value="">Select Department</option>
@@ -867,7 +855,7 @@ export default function ManagerEmails() {
           <div className="me-confirm-modal" onClick={(e) => e.stopPropagation()}>
             <h3>Confirm Delete</h3>
             <p>
-              Are you sure you want to delete <strong>{managerToDelete.managername}</strong> ({managerToDelete.position || '-'})?
+              Are you sure you want to delete <strong>{managerToDelete.managername}</strong> ({managerToDelete.department || '-'})?
               This action cannot be undone.
             </p>
             <div className="me-confirm-actions">

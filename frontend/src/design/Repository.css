@@ -444,72 +444,29 @@
   scrollbar-color: #5d6a78 #1a222a;
 }
 
-:root[data-theme='dark'] .rp-multi-check-list::-webkit-scrollbar-track,
-:root[data-theme='dark'] .rp-report-modal::-webkit-scrollbar-track {
-  background: #1a222a;
+/* Lighter filter labels in dark mode */
+:root[data-theme='dark'] .rp-filter-group label,
+:root[data-theme='dark'] .rp-active-filters-label,
+:root[data-theme='dark'] .rp-multi-check-help {
+  color: rgba(230, 235, 240, 0.72);
 }
 
-:root[data-theme='dark'] .rp-multi-check-list::-webkit-scrollbar-thumb,
-:root[data-theme='dark'] .rp-report-modal::-webkit-scrollbar-thumb {
-  background: #5d6a78;
-  border: 2px solid #1a222a;
-  background-clip: content-box;
+:root[data-theme='dark'] .rp-report-preview-meta,
+:root[data-theme='dark'] .rp-modal-status-label,
+:root[data-theme='dark'] .rp-modal-grid > div strong,
+:root[data-theme='dark'] .rp-modal-sub,
+:root[data-theme='dark'] .rp-modal-table th,
+:root[data-theme='dark'] .rp-record-count {
+  color: rgba(230, 235, 240, 0.62);
 }
 
-:root[data-theme='dark'] .rp-multi-check-list::-webkit-scrollbar-thumb:hover,
-:root[data-theme='dark'] .rp-report-modal::-webkit-scrollbar-thumb:hover {
-  background: #728397;
-  background-clip: content-box;
-}
-
-.rp-report-columns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.rp-report-col-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid rgba(184,150,62,0.2);
-  border-radius: 6px;
-  background: #fff;
-  cursor: pointer;
-  user-select: none;
-}
-
-.rp-report-col-check span {
-  font-size: 0.8rem;
-  color: #3a3a3a;
-}
-
-.rp-report-col-check input {
-  accent-color: #b8963e;
-}
-
-.rp-report-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.rp-report-preview {
-  margin-top: 18px;
-  border-top: 1px solid rgba(184,150,62,0.1);
-  padding-top: 16px;
-}
-
-.rp-report-preview-meta {
-  margin-bottom: 10px;
-  color: rgba(184,150,62,0.7);
-  font-size: 0.73rem;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-}
+/* ── Report status colors ── */
+.rp-status-pending   { color: #c49b0a; }
+.rp-status-approved  { color: #1e7e34; }
+.rp-status-completed { color: #0056b3; }
+.rp-status-rejected  { color: #c0392b; }
+.rp-status-declined  { color: #c0392b; }
+.rp-status-archived  { color: #545b62; }
 
 /* ── Table card ── */
 .rp-table-card {
