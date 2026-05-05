@@ -89,6 +89,15 @@ CREATE TABLE IF NOT EXISTS authorized_access_emails (
 	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS dropdown_options (
+	id BIGSERIAL PRIMARY KEY,
+	category TEXT NOT NULL CHECK (category IN ('application', 'property', 'department', 'other')),
+	value TEXT NOT NULL,
+	is_default BOOLEAN NOT NULL DEFAULT FALSE,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	CONSTRAINT uq_dropdown_options_category_value UNIQUE (category, value)
+);
+
 CREATE INDEX IF NOT EXISTS idx_admins_username ON admins(username);
 CREATE INDEX IF NOT EXISTS idx_admins_role ON admins(role);
 CREATE INDEX IF NOT EXISTS idx_admins_property_employed ON admins(property_employed);
@@ -102,6 +111,10 @@ CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_name ON authorized_acces
 CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_department ON authorized_access_emails(department);
 CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_position ON authorized_access_emails(position);
 CREATE INDEX IF NOT EXISTS idx_authorized_access_emails_property_employed ON authorized_access_emails(property_employed);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_dropdown_options_property_default
+	ON dropdown_options (category)
+	WHERE category = 'property' AND is_default;
 
 CREATE INDEX IF NOT EXISTS idx_requests_request_id ON requests(request_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_requests_public_token ON requests(request_public_token);
