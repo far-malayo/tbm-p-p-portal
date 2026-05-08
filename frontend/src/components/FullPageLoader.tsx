@@ -1,14 +1,16 @@
-interface FullPageLoaderProps {
+import '../design/Loader.css';
+
+interface Props {
   message?: string;
 }
 
-export default function FullPageLoader({ message = 'Loading, please wait...' }: FullPageLoaderProps) {
+export default function FullPageLoader({ message = 'Loading...' }: Props) {
   return (
-    <div className="fullscreen-loader" role="status" aria-live="polite" aria-busy="true">
-      <div className="loader-animation" aria-hidden="true">
-        <div></div><div></div><div></div><div></div>
+    <div className="fullpage-loader">
+      <div className="loader-content">
+        <div className="spinner"></div>
+        <p>{message}</p>
       </div>
-      <p>{message}</p>
     </div>
   );
 }

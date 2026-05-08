@@ -1,57 +1,26 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import FullPageLoader from '../components/FullPageLoader';
+import { createContext, useContext, useState, } from 'react';
 
-interface LoadingContextValue {
+interface LoadingContextType {
   isLoading: boolean;
+  setIsLoading: (loading: boolean) => void;
 }
 
-const LoadingContext = createContext<LoadingContextValue>({ isLoading: false });
+const LoadingContext = createContext<LoadingContextType | undefined>(undefined);
 
-interface LoadingProviderProps {
-  children: ReactNode;
-}
-
-export function LoadingProvider({ children }: LoadingProviderProps) {
-  const [activeRequests, setActiveRequests] = useState(0);
-
-  useEffect(() => {
-    const increase = () => setActiveRequests(prev => prev + 1);
-    const decrease = () => setActiveRequests(prev => Math.max(0, prev - 1));
-
-    const requestInterceptor = axios.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-      increase();
-      return config;
-    });
-
-    const responseInterceptor = axios.interceptors.response.use(
-      response => {
-        decrease();
-        return response;
-      },
-      (error: AxiosError) => {
-        decrease();
-        return Promise.reject(error);
-      },
-    );
-
-    return () => {
-      axios.interceptors.request.eject(requestInterceptor);
-      axios.interceptors.response.eject(responseInterceptor);
-    };
-  }, []);
-
-  const isLoading = activeRequests > 0;
-  const contextValue = useMemo(() => ({ isLoading }), [isLoading]);
+export function LoadingProvider({ children }: { children: React.ReactNode }) {
+  const [isLoading, setIsLoading] = useState(false);
 
   return (
-    <LoadingContext.Provider value={contextValue}>
+    <LoadingContext.Provider value={{ isLoading, setIsLoading }}>
       {children}
-      {isLoading && <FullPageLoader />}
     </LoadingContext.Provider>
   );
 }
 
-export function useGlobalLoading() {
-  return useContext(LoadingContext);
+export function useLoading() {
+  const context = useContext(LoadingContext);
+  if (!context) {
+    throw new Error('useLoading must be used within LoadingProvider');
+  }
+  return context;
 }

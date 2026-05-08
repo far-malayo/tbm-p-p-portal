@@ -1,18 +1,14 @@
 import { useState } from 'react';
 import { login } from '../api/auth';
-import { useNavigate, Link } from 'react-router-dom';
-import '../design/Global.css';
+import { useNavigate } from 'react-router-dom';
 import '../design/AdminLogin.css';
-import Header from '../components/Header';
-import Footer from '../components/Footer';
 import { ToastContainer, toast } from "react-toastify";
 import 'react-toastify/dist/ReactToastify.css';
 
 export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [loading, setLoading]   = useState(false);
-  const [showPw, setShowPw]     = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,8 +31,7 @@ export default function Login() {
   };
 
   return (
-    <div className="al-page">
-      <Header />
+    <div className="login-page">
       <ToastContainer
         position="top-right"
         autoClose={3000}
@@ -44,71 +39,63 @@ export default function Login() {
         toastStyle={{ fontFamily: 'Josefin Sans, sans-serif' }}
       />
 
-      <div className="al-container">
-        <div className="al-card">
+      <div className="login-container">
+        <div className="login-card">
+          {/* Logo/Header */}
+          <div className="login-logo">
+            <div className="logo-circle">
+              <span className="logo-text">B</span>
+            </div>
+          </div>
 
-          {/* Heading */}
-          <p className="al-eyebrow">The Bellevue Manila</p>
-          <h2 className="al-title">Access Authorization Form System</h2>
-          <p className="al-subtitle">Admin Portal</p>
-          <span className="al-rule" />
+          {/* Title */}
+          <h1 className="login-title">TBM POLICIES AND PROCEDURES</h1>
+
+          {/* Sign In Label */}
+          <p className="login-label">SIGN IN</p>
 
           {/* Form */}
-          <form className="al-form" onSubmit={handleSubmit}>
-            <div className="al-field">
-              <label>Username</label>
+          <form className="login-form" onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label className="form-label">Username</label>
               <input
+                type="text"
+                className="form-input"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
                 disabled={loading}
-                placeholder="Enter your username"
+                placeholder=""
                 autoComplete="username"
               />
             </div>
 
-            <div className="al-field">
-              <label>Password</label>
-              <div className="al-pw-wrap">
-                <input
-                  type={showPw ? 'text' : 'password'}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  disabled={loading}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                  onKeyDown={e => e.key === 'Enter' && handleSubmit(e as any)}
-                />
-                <button
-                  type="button"
-                  className="al-pw-toggle"
-                  onClick={() => setShowPw(p => !p)}
-                  tabIndex={-1}
-                >
-                  {showPw ? 'Hide' : 'Show'}
-                </button>
-              </div>
+            <div className="form-group">
+              <label className="form-label">Password</label>
+              <input
+                type="password"
+                className="form-input"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                disabled={loading}
+                placeholder=""
+                autoComplete="current-password"
+                onKeyDown={e => e.key === 'Enter' && handleSubmit(e as any)}
+              />
             </div>
 
-            <button className="al-submit" type="submit" disabled={loading}>
-              {loading ? 'Logging in…' : 'Login'}
+            <a href="#" className="forgot-password" onClick={(e) => {
+              e.preventDefault();
+              toast.info('Password reset functionality coming soon');
+            }}>
+              Forgot Password?
+            </a>
+
+            <button className="sign-in-btn" type="submit" disabled={loading}>
+              {loading ? 'Signing in…' : 'SIGN IN'}
             </button>
           </form>
-
-          {/* Divider + Go to Form */}
-          <div className="al-divider">
-            <span />
-            <p>Not an admin?</p>
-            <span />
-          </div>
-
-          <Link to="/form" className="al-form-link">
-            Go to Access Authorization Form
-          </Link>
-
         </div>
       </div>
-
-      <Footer />
     </div>
   );
 }

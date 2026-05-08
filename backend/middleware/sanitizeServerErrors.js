@@ -1,22 +1,17 @@
+// Middleware to sanitize server errors
 module.exports = function sanitizeServerErrors(req, res, next) {
-  const originalJson = res.json.bind(res);
+  const originalSend = res.json;
 
-  res.json = (body) => {
-    if (!res.locals.exposeError && res.statusCode >= 500 && body && typeof body === 'object') {
-      const sanitizedBody = { ...body };
-
-      if (Object.prototype.hasOwnProperty.call(sanitizedBody, 'error')) {
-        sanitizedBody.error = 'Internal server error';
+  res.json = function(data) {
+    if (data && data.error) {
+      // Don't expose internal server errors to the client
+      if (data.error.includes('Cannot find module') || 
+          data.error.includes('pool.query') ||
+          data.error.includes('Connection refused')) {
+        data.error = 'An error occurred. Please try again later.';
       }
-
-      if (Object.prototype.hasOwnProperty.call(sanitizedBody, 'message')) {
-        sanitizedBody.message = 'Internal server error';
-      }
-
-      return originalJson(sanitizedBody);
     }
-
-    return originalJson(body);
+    return originalSend.call(this, data);
   };
 
   next();

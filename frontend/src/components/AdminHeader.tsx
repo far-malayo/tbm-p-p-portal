@@ -15,7 +15,7 @@ import ThemeToggle from './ThemeToggle';
 const NAV_ITEMS = [
   {
     label: 'Repository',
-    title: 'Access Authorization Repository',
+    title: 'Policies and Procedures Repository',
     icon: <img src={repositoryvector} alt="Repository" />,
     key: 'repository',
     path: '/repository'
@@ -75,7 +75,7 @@ const Header: React.FC<HeaderProps> = ({ activePage }) => {
   // Derive the header title from the active page key
   const currentTitle =
     visibleNavItems.find(item => item.key === activePage)?.title ??
-    'Access Authorization Form';
+    'Policies and Procedures Portal';
 
   useEffect(() => {
     fetch('/api/auth/me', { credentials: 'include' })

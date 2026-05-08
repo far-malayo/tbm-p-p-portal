@@ -13,7 +13,7 @@ const Footer: React.FC = () => {
         borderTop: '1px solid #e0d5c5',
       }}
     >
-      © 2026 The Bellevue Manila - Access Authorization Form
+      © 2026 The Bellevue Manila - Policies and Procedures Portal
     </footer>
   );
 };

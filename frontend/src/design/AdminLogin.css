@@ -1,226 +1,242 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500&family=Cormorant+Garamond:ital@1&family=Josefin+Sans:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Josefin+Sans:wght@400;500;600&display=swap');
 
-/* ── Page shell ── */
-.al-page {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-  background: #EEEEEE;
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
-.al-container {
-  flex: 1;
+/* ── Page Background ── */
+.login-page {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #b8963e 0%, #a39659 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px 20px 60px;
+  padding: 20px;
+  font-family: 'Josefin Sans', sans-serif;
+}
+
+/* ── Container ── */
+.login-container {
+  width: 100%;
+  max-width: 500px;
 }
 
 /* ── Card ── */
-.al-card {
-  background: #f8f8f8;
-  border: 2px solid #b8963e;
-  border-radius: 14px;
-  padding: 44px 48px 40px;
-  width: 100%;
-  max-width: 420px;
-  box-shadow: 0 4px 32px rgba(184,150,62,0.08);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.login-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 60px 50px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
   text-align: center;
 }
 
-/* ── Header text ── */
-.al-eyebrow {
-  font-family: 'Cormorant Garamond', serif;
-  font-style: italic;
-  font-size: 11px;
-  letter-spacing: 3px;
-  color: rgba(184,150,62,0.5);
-  margin: 0 0 10px;
-  text-transform: uppercase;
+/* ── Logo ── */
+.login-logo {
+  margin-bottom: 30px;
+  display: flex;
+  justify-content: center;
 }
 
-.al-title {
+.logo-circle {
+  width: 60px;
+  height: 60px;
+  border: 2px solid #b8963e;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f9f7f4;
+}
+
+.logo-text {
   font-family: 'Cinzel', serif;
-  font-size: clamp(0.95rem, 2.5vw, 1.15rem);
-  font-weight: 500;
-  letter-spacing: 4px;
-  color: #967327;
-  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 600;
+  color: #b8963e;
+  letter-spacing: 2px;
+}
+
+/* ── Title ── */
+.login-title {
+  font-family: 'Cinzel', serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  color: #2f2f2f;
+  margin-bottom: 20px;
   text-transform: uppercase;
   line-height: 1.4;
 }
 
-.al-subtitle {
-  font-family: 'Josefin Sans', serif;
-  font-size: 0.7rem;
+/* ── Sign In Label ── */
+.login-label {
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
   letter-spacing: 3px;
-  color: rgba(184,150,62,0.45);
+  color: #b8963e;
+  margin-bottom: 30px;
   text-transform: uppercase;
-  margin: 0 0 18px;
-}
-
-.al-rule {
-  display: block;
-  width: 60px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(184,150,62,0.45), transparent);
-  margin-bottom: 28px;
 }
 
 /* ── Form ── */
-.al-form {
-  width: 100%;
+.login-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
+  margin-bottom: 20px;
 }
 
-.al-field {
+/* ── Form Group ── */
+.form-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 8px;
   text-align: left;
 }
 
-.al-field label {
-  font-size: 0.68rem;
+.form-label {
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
   letter-spacing: 1.5px;
+  color: #666;
   text-transform: uppercase;
-  color: rgba(184,150,62,0.6);
 }
 
-.al-field input {
-  padding: 10px 13px;
-  border: 1px solid rgba(184,150,62,0.28);
-  border-radius: 7px;
-  background: #fff;
-  font-size: 0.92rem;
+.form-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: 14px;
   color: #2f2f2f;
+  background: #ffffff;
   outline: none;
-  transition: border-color 0.18s, box-shadow 0.18s;
-  box-sizing: border-box;
-  width: 100%;
+  transition: border-color 0.3s, box-shadow 0.3s;
 }
-.al-field input:focus {
-  border-color: #b8963e;
-  box-shadow: 0 0 0 3px rgba(184,150,62,0.1);
-}
-.al-field input:disabled { opacity: 0.6; cursor: not-allowed; }
-.al-field input::placeholder { color: rgba(47,47,47,0.3); }
 
-/* Password show/hide */
-.al-pw-wrap { position: relative; width: 100%; }
-.al-pw-wrap input { padding-right: 3rem; }
-.al-pw-toggle {
-  position: absolute;
-  right: 0.8rem;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 0.75rem;
+.form-input:focus {
+  border-color: #b8963e;
+  box-shadow: 0 0 0 3px rgba(184, 150, 62, 0.1);
+}
+
+.form-input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: #f5f5f5;
+}
+
+.form-input::placeholder {
   color: #aaa;
-  padding: 0;
-  transition: color 0.15s;
-}
-.al-pw-toggle:hover {
-  color: #cbb26e;
-  background: rgba(184,150,62,0.04);
 }
 
-/* Submit button */
-.al-submit {
-  margin-top: 6px;
+/* ── Forgot Password Link ── */
+.forgot-password {
+  display: inline-block;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  color: #999;
+  text-decoration: underline;
+  cursor: pointer;
+  transition: color 0.3s;
+  margin-bottom: 5px;
+  margin-left: 0;
+}
+
+.forgot-password:hover {
+  color: #b8963e;
+  text-decoration: underline;
+}
+
+/* ── Sign In Button ── */
+.sign-in-btn {
+  width: 100%;
+  padding: 13px;
   background: #b8963e;
-  color: #fff;
+  color: #ffffff;
   border: none;
-  border-radius: 7px;
-  padding: 11px;
-  font-family: 'Josefin Sans', serif;
-  font-size: 0.82rem;
-  letter-spacing: 2.5px;
+  border-radius: 4px;
+  font-family: 'Josefin Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background 0.18s, transform 0.12s;
-}
-.al-submit:hover { background: #967327; }
-.al-submit:active { transform: scale(0.98); }
-.al-submit:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
-
-/* ── Divider ── */
-.al-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin: 24px 0 16px;
-}
-.al-divider span {
-  flex: 1;
-  height: 1px;
-  background: rgba(184,150,62,0.15);
-}
-.al-divider p {
-  font-size: 0.7rem;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color: rgba(184,150,62,0.4);
-  margin: 0;
-  white-space: nowrap;
+  transition: background 0.3s, transform 0.15s;
+  margin-top: 15px;
 }
 
-/* ── Go to Form link ── */
-.al-form-link {
-  display: block;
-  width: 100%;
-  padding: 10px;
-  border: 1px solid rgba(184,150,62,0.35);
-  border-radius: 7px;
-  background: transparent;
-  color: #b8963e;
-  font-family: 'Josefin Sans', serif;
-  font-size: 0.78rem;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  text-decoration: none;
-  text-align: center;
-  transition: background 0.18s, border-color 0.18s;
-}
-.al-form-link:hover {
-  background: rgba(184,150,62,0.07);
-  border-color: #b8963e;
+.sign-in-btn:hover:not(:disabled) {
+  background: #967327;
 }
 
-/* ── Responsive ── */
+.sign-in-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.sign-in-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Responsive Design ── */
+@media (max-width: 768px) {
+  .login-card {
+    padding: 50px 35px;
+  }
+
+  .login-title {
+    font-size: 16px;
+    letter-spacing: 1.5px;
+  }
+
+  .login-label {
+    font-size: 14px;
+    letter-spacing: 2px;
+  }
+}
+
 @media (max-width: 480px) {
-  .al-card { padding: 32px 24px 28px; }
-  .al-title { letter-spacing: 2.5px; }
-}
-
-@media (max-width: 640px) {
-  .al-pw-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
+  .login-page {
+    padding: 15px;
   }
 
-  .al-pw-wrap input {
-    padding-right: 13px;
+  .login-card {
+    padding: 40px 25px;
   }
 
-  .al-pw-toggle {
-    position: static;
-    transform: none;
-    align-self: flex-start;
-    margin-top: 0;
-    padding: 6px 10px;
-    border: 1px solid rgba(184,150,62,0.28);
-    border-radius: 6px;
-    background: rgba(184,150,62,0.06);
+  .logo-circle {
+    width: 50px;
+    height: 50px;
+  }
+
+  .logo-text {
+    font-size: 24px;
+  }
+
+  .login-title {
+    font-size: 14px;
+    margin-bottom: 15px;
+  }
+
+  .login-label {
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+
+  .form-input {
+    padding: 11px 12px;
+    font-size: 13px;
+  }
+
+  .sign-in-btn {
+    padding: 11px;
+    font-size: 12px;
   }
 }
